@@ -5,12 +5,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday: fofo, encorajador, nunca dá bronca
-   IDEA app de hábito com mascote: o porquinho voa num céu pastel e tudo gira em volta dele
-   PICTURE o porquinho grande no céu da home, usando os acessórios da lojinha
-   COLOUR céu rosa-creme, cartões brancos de borda rosa, amarelo-moeda, verde entradas, vermelho saídas
-   TYPE Fredoka + Nunito
-   LAYOUT coluna de celular: barra discreta no topo, conteúdo, navegação fixa embaixo */
 :root{color-scheme:light dark;--bg:var(--ld0);--sky1:var(--ld1);--sky2:var(--ld0);--card:var(--ld2);--edge:var(--ld3);--pink:var(--ld4);--deep:var(--ld5);--ink:var(--ld6);--mut:var(--ld7);--soft:var(--ld8);--gold:#ffd25a;--goldedge:#d39a12;--in:var(--ld9);--out:var(--ld10)}
 :root{--ld0:#fff6f9;--ld1:#ffdcea;--ld2:#fff;--ld3:#f4c0d3;--ld4:#ffa3c6;--ld5:#d9578c;--ld6:#4a1d3c;--ld7:#86506f;--ld8:#fff0f5;--ld9:#13805a;--ld10:#cc3658;--rvc:#7d4fc9;--ld11:#ffd9e8;--ld12:#fff1c2;--ld13:#4a1d3c;--ld14:#bfe3a5;--ld15:#cdeeb4;--ld16:#ffd84d;--ld17:#cdeeb4;--ld18:#a3d98c;--ld19:#d8ccd3;--ld20:#e6dce1;--ld21:#f2eef0}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--ld0:#1c0b17;--ld1:#3a1530;--ld2:#2a1123;--ld3:#5c2950;--ld4:#c4497f;--ld5:#ff9cc4;--ld6:#ffe8f2;--ld7:#d9adc6;--ld8:#361630;--ld9:#5fd9a6;--ld10:#ff8aa3;--rvc:#c3a6f5;--ld11:#4d1b3e;--ld12:#4a3a12;--ld13:#ffe9a8;--ld14:#2d4a34;--ld15:#335a3b;--ld16:#f3eac0;--ld17:#233f28;--ld18:#3b6b40;--ld19:#5a4a55;--ld20:#4a3c46;--ld21:#4a1a3c}}
@@ -27,6 +21,7 @@ button{cursor:pointer}
 .app{max-width:480px;margin:0 auto;min-height:100%;padding-bottom:110px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
+.embreve{display:block;color:var(--mut);font-weight:700;font-size:13px}
 .pop-v{display:block;text-align:center;color:var(--mut);font-weight:700;font-size:13px;padding:6px 0 2px}
 .mlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .mlist button{width:100%;display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px;border-radius:16px;border:2px solid var(--edge);background:var(--soft);color:var(--ink);font:600 17px Fredoka,sans-serif;text-align:left}
@@ -728,8 +723,13 @@ migra();
    Ficam num bloco separado e assinado (selo). Se alguém mudar o texto do backup ou o arquivo, o selo não bate. */
 let R=null;
 const selar=t=>{try{if(AND&&AND.selar)return String(AND.selar(t))}catch(e){}return 'web'};
-const rNovo=()=>({v:1,tot:0,an:'',dep:'',ver:'',vd:'',vn:0,dias:[],rec:0,ofb:0,sn:{},us:'',ult:'',bv:0,tut:0});
+const rNovo=()=>({v:1,tot:0,an:'',dep:'',ver:'',vd:'',vn:0,dias:[],rec:0,ofb:0,sn:{},us:'',ult:'',ad:'',id:uid()+uid(),bv:0,tut:0});
 const empacota=()=>{const premio=JSON.stringify({r:R,itens:S.loja.itens,gasto:S.loja.gasto});return JSON.stringify({...S,premio,selo:selar(premio)})};
+// Backup: tudo vai assinado junto. As contas que se repetem são recriadas sozinhas, por isso ficam de fora.
+const textoBackup=()=>{const t=today(),f=L=>L.filter(x=>!(x.serie&&x.auto&&x.data>t)),premio=JSON.stringify({r:R,itens:S.loja.itens,gasto:S.loja.gasto}),o={...S,gastos:f(S.gastos),entradas:f(S.entradas),premio,selo:selar(premio)};delete o.pcIds;delete o.pen;return JSON.stringify({...o,tudo:selar('tudo:'+JSON.stringify(o))})};
+const backupIntacto=o=>{const {tudo,...r}=o;return !!tudo&&selar('tudo:'+JSON.stringify(r))===tudo};
+// As pigcoins do backup só entram em um celular que está começando. Quem já tem progresso fica com o seu.
+const celularNovo=()=>R.tot<=100&&R.dias.length<=2&&!S.loja.gasto;
 const lePremio=o=>{try{if(typeof o.premio!=='string'||!o.selo||selar(o.premio)!==o.selo)return null;const p=JSON.parse(o.premio);return p&&p.r&&Array.isArray(p.itens)?p:null}catch(e){return null}};
 const usaPremio=p=>{R={...rNovo(),...p.r};S.loja.itens=p.itens;S.loja.gasto=p.gasto||0;delete S.premio;delete S.selo;Object.keys(S.loja.usando).forEach(k=>{if(!S.loja.itens.includes(S.loja.usando[k]))delete S.loja.usando[k]})};
 const save=()=>{if(!R)return;try{const nv=syncPc();if(nv.length)window.pcNovo=(window.pcNovo||[]).concat(nv)}catch(e){}try{localStorage.setItem(K,empacota())}catch(e){}};
@@ -752,17 +752,22 @@ function limiteMes(mm){const E=sum(doMes(S.entradas,mm));return E>0?{alvo:r2(Mat
 const anotL=()=>[...S.gastos.filter(x=>!(x.invest&&S.depositos.some(d=>d.gid===x.id))),...S.entradas].filter(x=>!x.auto);
 const OFB=[[7,50],[30,150],[100,500]],VIDMAX=10,VIDPC=5;
 // Cada prêmio vale uma vez por dia e só com a hora da internet confirmada.
-function premia(k,v,d){if(R[k]===d)return 0;R[k]=d;R.tot+=v;R.ult=d;if(k!=='ver')marcaDia(d);return v}
+function premia(k,d){if(R[k]===d)return 0;R[k]=d;R.tot+=PCV[k];R.ult=d;if(k==='an')marcaDia(d);return PCV[k]}
+// Missões do dia: anotar (sempre), uma que reveza e ver um anúncio (sempre). Só a do anúncio vale 20.
+const PCV={an:10,ver:5,dep:10,ad:20};
+const reveza=d=>{const p=d.split('-').map(Number);return Math.round(Date.UTC(p[0],p[1]-1,p[2])/864e5)%2?'dep':'ver'};
+const temAnuncio=()=>!!(AND&&AND.anuncio);
 function marcaDia(d){if(R.dias.includes(d))return;R.dias.push(d);R.dias.sort();if(R.dias.length>500)R.dias=R.dias.slice(-500);R.rec=melhor();OFB.forEach(([n,v])=>{if(R.rec>=n&&R.ofb<n){R.ofb=n;R.tot+=v;window.ofNovo=[n,v]}})}
 function syncPc(){if(!S||!R||S.sample)return [];
   const dps=S.depositos.filter(d=>!d.auto);
   if(!S.pcIds){S.pcIds={};anotL().forEach(x=>S.pcIds[x.id]=1);dps.forEach(d=>S.pcIds[d.id]=1)}
   const pen=S.pen=S.pen||{};
   anotL().forEach(x=>{if(!S.pcIds[x.id]){S.pcIds[x.id]=1;pen.an=1}});
-  dps.forEach(d=>{if(!S.pcIds[d.id]){S.pcIds[d.id]=1;if(d.valor>0)pen.dep=1}});
+  dps.forEach(d=>{if(!S.pcIds[d.id]){S.pcIds[d.id]=1;if(d.valor>0)pen.an=pen.dep=1}});
+  if(pen.an)S.ultAn=today();avisaLembrete();
   if(!netOk())return [];
   const d=today(),nv=[];if(d<R.ult)return [];
-  if(pen.an&&premia('an',10,d))nv.push('an');if(pen.dep&&premia('dep',20,d))nv.push('dep');S.pen={};
+  if(pen.an&&premia('an',d))nv.push('an');if(pen.dep&&reveza(d)==='dep'&&premia('dep',d))nv.push('dep');S.pen={};
   S.metas.forEach(m=>{if(m.tipo==='juntar'&&!m.concluida&&!R.sn[m.id])R.sn[m.id]=d});
   return nv}
 // Primeira abertura depois da atualização: traz as pigcoins que a pessoa já tinha nas versões antigas.
@@ -783,10 +788,18 @@ const ganhos=()=>R.tot;
 const boasVindas=()=>{if(!R.bv){R.bv=1;R.tot+=50}};
 const moedas=()=>{if(S.loja.gasto>R.tot)S.loja.gasto=R.tot;return R.tot-S.loja.gasto};
 const vidHoje=()=>netOk()&&R.vd===today()?R.vn:0,vidTxt=()=>vidHoje()>=VIDMAX?'Volte amanhã para ganhar mais':'Ganhar mais pigcoins';
-window.videoOk=()=>{if(!netOk())return toast(SEMNET);const t=today();if(t<R.ult||vidHoje()>=VIDMAX)return;if(R.vd!==t){R.vd=t;R.vn=0}R.vn++;R.ult=t;R.tot+=VIDPC;save();render();pulo();toast(`+${VIDPC} pigcoins! Obrigado por assistir.${vidHoje()<VIDMAX?` Você pode assistir mais ${VIDMAX-vidHoje()} hoje.`:''}`)};
-window.videoErro=()=>toast('Não consegui carregar o vídeo agora. Tente mais tarde.');
+// Anúncio: 'missao' vale 20 uma vez por dia e não gasta os 10 vídeos da Lojinha; 'extra' vale 5 cada.
+let vidPed='',vidDeve='';
+function pedeAnuncio(tipo){if(!netOk()){toast(SEMNET);pedeHora();return}if(tipo==='missao'&&R.ad===today())return;if(temAnuncio()){vidPed=tipo;AND.anuncio();return}
+  abrir({t:'video'},`<h2 id="shtit">Em breve!</h2><p class="mut" style="margin:-4px 0 14px">${tipo==='missao'?`Logo esta missão vai abrir um anúncio curtinho e render +${PCV.ad} pigcoins.`:'Logo você vai poder assistir a um vídeo curtinho para ganhar mais pigcoins.'} Por enquanto, complete as outras missões de hoje.</p><div class="btns"><button class="btn" data-act="fechar">Entendi</button></div>`)}
+window.videoOk=()=>{const p=vidPed;vidPed='';if(p)pagaAnuncio(p)};
+function pagaAnuncio(p){if(!netOk()){vidDeve=p;pedeHora();return}vidDeve='';const t=today();if(t<R.ult)return;let v=0;
+  if(p==='missao')v=premia('ad',t);else if(vidHoje()<VIDMAX){if(R.vd!==t){R.vd=t;R.vn=0}R.vn++;R.ult=t;R.tot+=VIDPC;v=VIDPC}
+  if(!v)return;save();render();pulo();toast(`+${v} pigcoins! Obrigado por assistir.${p==='extra'&&vidHoje()<VIDMAX?` Você pode assistir mais ${VIDMAX-vidHoje()} hoje.`:''}`)}
+window.videoErro=()=>{vidPed='';toast('Não consegui carregar o vídeo agora. Tente mais tarde.')};
 const SEMNET='Conecte-se à internet para ganhar pigcoins.';
-const pcMsg=(txt,d,inv)=>{const ok=(window.pcNovo||[]).includes(inv?'dep':'an');window.pcNovo=[];return ok?`+${inv?20:10} pigcoins! ${txt}.`:!netOk()?`${txt}. Sem internet agora: as pigcoins entram quando você se conectar hoje.`:`${txt}. As pigcoins de ${inv?'guardar':'anotar'} de hoje já foram ganhas.`};
+const somaPc=nv=>[...new Set(nv)].reduce((a,k)=>a+PCV[k],0);
+const pcMsg=(txt)=>{const v=somaPc(window.pcNovo||[]);window.pcNovo=[];return v?`+${v} pigcoins! ${txt}.`:!netOk()?`${txt}. Sem internet agora: as pigcoins entram quando você se conectar hoje.`:`${txt}. As pigcoins de anotar de hoje já foram ganhas.`};
 /* Prêmio do sonho: evita criar sonhos de centavos só para juntar pigcoins. */
 const SN_MIN=50,SN_DIAS=30;
 function premioSonho(mt){if(guardadoMeta(mt.id)<mt.alvo)return 'As pigcoins de sonho realizado só vêm quando o valor total é alcançado.';
@@ -799,8 +812,8 @@ function premioSonho(mt){if(guardadoMeta(mt.id)<mt.alvo)return 'As pigcoins de s
 function pedeHora(){if(NET.busca)return;NET.busca=true;setTimeout(()=>{NET.busca=false},25000);
   if(AND&&AND.pedirHora)AND.pedirHora();else window.horaInternet(Date.now(),performance.now())}
 window.horaInternet=(t,em)=>{const antes=netOk(),d0=today();NET.busca=false;
-  if(t>0){NET.t=+t;NET.em=+em;NET.ok=true;save();const nv=window.pcNovo||[];window.pcNovo=[];
-    if(nv.length){const v=(nv.includes('an')?10:0)+(nv.includes('dep')?20:0);atualiza();toast(`+${v} pigcoins pelo que você anotou sem internet!`);return}}
+  if(t>0){NET.t=+t;NET.em=+em;NET.ok=true;save();if(vidDeve){pagaAnuncio(vidDeve);return}const nv=window.pcNovo||[];window.pcNovo=[];
+    if(nv.length){const v=somaPc(nv);atualiza();toast(`+${v} pigcoins pelo que você anotou sem internet!`);return}}
   else NET.ok=false;
   if(antes!==netOk()||d0!==today()||netVisto!==netOk()||document.querySelector('.semnet:not(:has(button))'))atualiza()};
 let netVisto=false,diaTela='';
@@ -813,10 +826,10 @@ function checaOfB(){const m=window.ofNovo;if(!m)return;window.ofNovo=null;setTim
 const gastoMeta=(mt,m)=>{const g=doMes(S.gastos,m).filter(x=>!x.invest);return sum(mt.tipo==='categoria'?g.filter(x=>x.cat===mt.cat):g)};
 const gastoReal=m=>sum(doMes(S.gastos,m).filter(x=>!x.invest));
 const tituloMeta=mt=>mt.tipo==='ofensiva'?`Anotar todo dia por ${mt.alvo} dias seguidos`:mt.tipo==='juntar'?mt.nome:mt.tipo==='mensal'?`Guardar ${brl(mt.alvo)} por mês`:`${catOf(mt.cat)[1]} até ${brl(mt.alvo)} por mês`;
-function missoes(){const t=today(),L=[
-  [(S.semSaida||[]).includes(t)?'Hoje não teve movimentações':'Anotar o que entrou ou saiu hoje',R.an===t,10,'missaosaida'],
-  ['Guardar um valor para um sonho',R.dep===t,20,'missaoguardar'],
-  ['Conferir para onde foi o dinheiro',R.ver===t,5,'ver']];const pri={ver:'ver',guardar:'missaoguardar',gastar:'missaosaida'}[S.foco];return pri?L.sort((a,b)=>(b[3]===pri)-(a[3]===pri)):L}
+function missoes(){const t=today();return [
+  [(S.semSaida||[]).includes(t)?'Hoje não teve movimentações':'Anotar o que entrou ou saiu hoje',R.an===t,PCV.an,'missaosaida'],
+  reveza(t)==='dep'?['Guardar um valor para um sonho',R.dep===t,PCV.dep,'missaoguardar']:['Conferir para onde foi o dinheiro',R.ver===t,PCV.ver,'ver'],
+  ['Ver um anúncio'+(temAnuncio()?'':'<small class="embreve">Em breve</small>'),R.ad===t,PCV.ad,'missaoad']]}
 function humor(){
   const d=agoraBR(),dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),el=d.getDate()/dim,falta=dim-d.getDate(),m=mesAtual();
   const E=sum(doMes(S.entradas,m)),st=ofensiva(),FX=sum(doMes(S.gastos,m).filter(g=>g.fixo&&!g.invest)),b=barInfo(m),nm=S.nome?', '+S.nome:'',livre=r2(E+b.W-Math.max(b.rv,b.g)),dd=falta===1?'1 dia':falta+' dias';
@@ -974,10 +987,20 @@ function range(p,r){const d=parseD(r);
 function shift(p,r,n){const d=parseD(r);if(p==='dia')return addDays(r,n);if(p==='semana')return addDays(r,7*n);if(p==='mes')return ds(new Date(d.getFullYear(),d.getMonth()+n,1));return ds(new Date(d.getFullYear()+n,0,1))}
 function rotulo(p,r){const [i,f]=range(p,r);if(p==='dia')return diaNome(r);if(p==='semana')return `${curto(i)} – ${curto(f)}`;if(p==='mes')return mesNome(i.slice(0,7));return i.slice(0,4)}
 
+/* ===== Lembrete diário ===== */
+const lemb=()=>{try{return AND&&AND.lembreteEstado?JSON.parse(AND.lembreteEstado()):null}catch(e){return null}};
+let lembAv='';
+function avisaLembrete(){if(S.ultAn&&S.ultAn!==lembAv&&AND&&AND.anotou){lembAv=S.ultAn;AND.anotou(S.ultAn)}}
+const HORAS=Array.from({length:34},(_,i)=>{const m=420+i*30;return pad(Math.floor(m/60))+':'+pad(m%60)});
+function formLembrete(){const l=lemb(),h=l?pad(l.h)+':'+pad(l.m):'20:00';S.lembVisto=true;save();
+  abrir({t:'lemb'},`<form id="f-lemb"><h2 id="shtit">Lembrete diário</h2><p class="mut" style="margin:-4px 0 14px">O porquinho manda uma notificação para você não esquecer de anotar o que entrou e saiu. Se já tiver anotado no dia, ele fica quietinho.</p>${l?`<div class="f"><label for="f-hora">Que horas?</label><select id="f-hora">${HORAS.map(x=>`<option ${x===h?'selected':''}>${x}</option>`).join('')}</select></div><p class="err" id="f-err"></p><div class="btns"><button class="btn" type="submit">${l.on?'Salvar':'Ativar lembrete'}</button>${l.on?'<button class="btn sec" type="button" data-act="lembdesliga">Desligar</button>':'<button class="btn sec" type="button" data-act="fechar">Agora não</button>'}</div>`:'<p class="empty">O lembrete funciona no app instalado no celular.</p>'}</form>`)}
+window.lembreteStatus=k=>{if(k==='ok'){const l=lemb();if(sheet&&sheet.t==='lemb')fechar();render();toast(`Lembrete ligado para as ${pad(l.h)}:${pad(l.m)}.`)}
+  else abrir({t:'lembno'},`<h2 id="shtit">Notificações bloqueadas</h2><p class="mut" style="margin:-4px 0 14px">Para o lembrete aparecer, permita as notificações do Porquinho Rosa nas configurações do celular. Depois, volte e ative de novo.</p><div class="btns"><button class="btn" data-act="lembconfig">Abrir configurações</button><button class="btn sec" data-act="fechar">Agora não</button></div>`)};
+function lembCard(){const l=lemb();if(!l||l.on||S.lembVisto||S.sample)return '';return `<section class="card"><b class="fred" style="font-size:18px">Quer um lembrete para anotar?</b><p class="mut" style="margin:4px 0 12px">O porquinho te avisa uma vez por dia, no horário que você escolher.</p><div class="btns"><button class="btn" data-act="lembrete">Escolher horário</button><button class="btn sec" data-act="lembnao">Agora não</button></div></section>`}
 const versaoApp=()=>{try{return AND&&AND.versaoNome?String(AND.versaoNome()):''}catch(e){return ''}};
 function renderTopo(){checaOfB();const st=ofensiva(),gn=ganhos(),NI=nivelInfo(gn),nv=NI.nv;
   const fal=NI.fim-gn,rec=melhor(),dd=n=>n===1?'dia':'dias';
-  $('#topo').innerHTML=`<span class="mw tipw"><button class="pill" data-act="tip" aria-expanded="false" aria-label="Ofensiva: ${st} ${st===1?'dia seguido':'dias seguidos'}">${ICO.fogo}<b>${st}</b></button><div class="pop tip" hidden role="tooltip"><span>Seu recorde de ofensiva: <b>${rec} ${dd(rec)}</b>.</span></div></span><span class="mw tipw"><button class="pill" data-act="tip" aria-expanded="false" aria-label="${moedas()} pigcoins">${ICO.moeda}<b>${moedas()}</b></button><div class="pop tip" hidden role="tooltip"><span>Use na Lojinha para deixar seu porquinho estiloso.</span><button class="btn ouro tipbtn" data-act="video">${ICO.video}<span>${vidTxt()}</span></button></div></span><span class="mw tipw"><button class="pill" data-act="tip" aria-expanded="false" aria-label="Nível ${nv}">${ICO.nivel}<b>Nv ${nv}</b></button><div class="pop tip" hidden role="tooltip"><span>Faltam <b>${fal} pigcoins</b> para o nível ${nv+1}.</span><span class="meter"><u class="grow" style="width:${(gn-NI.ini)/(NI.fim-NI.ini)*100}%"></u></span></div></span><span class="mw topmenu"><button class="pill gear" data-act="menu" aria-label="Menu" aria-expanded="false">${ICO.gear}</button><div class="pop" hidden><button data-act="relatorio" data-m="${tab==='historico'?detMes:mesAtual()}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Baixar relatório</button><button data-act="ajustes">${ICO.nuvemB}Backup</button><button data-act="tema">${temaAtual()==='dark'?ICO.sol+'Modo claro':ICO.lua+'Modo escuro'}</button><button class="del" data-act="zerar"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>Apagar todos os dados</button>${versaoApp()?`<small class="pop-v">Versão ${esc(versaoApp())}</small>`:''}</div></span>`}
+  $('#topo').innerHTML=`<span class="mw tipw"><button class="pill" data-act="tip" aria-expanded="false" aria-label="Ofensiva: ${st} ${st===1?'dia seguido':'dias seguidos'}">${ICO.fogo}<b>${st}</b></button><div class="pop tip" hidden role="tooltip"><span>Seu recorde de ofensiva: <b>${rec} ${dd(rec)}</b>.</span></div></span><span class="mw tipw"><button class="pill" data-act="tip" aria-expanded="false" aria-label="${moedas()} pigcoins">${ICO.moeda}<b>${moedas()}</b></button><div class="pop tip" hidden role="tooltip"><span>Use na Lojinha para deixar seu porquinho estiloso.</span><button class="btn ouro tipbtn" data-act="video">${ICO.video}<span>${vidTxt()}</span></button></div></span><span class="mw tipw"><button class="pill" data-act="tip" aria-expanded="false" aria-label="Nível ${nv}">${ICO.nivel}<b>Nv ${nv}</b></button><div class="pop tip" hidden role="tooltip"><span>Faltam <b>${fal} pigcoins</b> para o nível ${nv+1}.</span><span class="meter"><u class="grow" style="width:${(gn-NI.ini)/(NI.fim-NI.ini)*100}%"></u></span></div></span><span class="mw topmenu"><button class="pill gear" data-act="menu" aria-label="Menu" aria-expanded="false">${ICO.gear}</button><div class="pop" hidden><button data-act="relatorio" data-m="${tab==='historico'?detMes:mesAtual()}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Baixar relatório</button><button data-act="ajustes">${ICO.nuvemB}Backup</button><button data-act="lembrete"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20a2 2 0 0 0 4 0"/></svg>Lembrete</button><button data-act="tema">${temaAtual()==='dark'?ICO.sol+'Modo claro':ICO.lua+'Modo escuro'}</button><button class="del" data-act="zerar"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>Apagar todos os dados</button>${versaoApp()?`<small class="pop-v">Versão ${esc(versaoApp())}</small>`:''}</div></span>`}
 const relLink=mm=>`<button class="link dl" data-act="relatorio" data-m="${mm}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Baixar relatório</button>`;
 const exportBtn=mm=>`<button class="btn sec" data-act="relatorio" data-m="${mm}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Baixar relatório</button>`;
 const mesMax=()=>[...S.gastos,...S.entradas,...(S.prev||[])].reduce((m,g)=>g.data.slice(0,7)>m?g.data.slice(0,7):m,mesAtual());
@@ -1008,7 +1031,7 @@ const VIEWS={
 <div class="wrap">
 ${UPD.url?`<div class="upd"><div><b>Oinc! A versão ${esc(UPD.v)} chegou.</b><small>Atualize para ver as novidades. Seus dados continuam salvos.</small></div><button class="btn" data-act="atualizar">Atualizar</button></div>`:''}
 <h2 class="sec-t">${mesNome(mm)}</h2><section class="card">${resumoMes(mm)}</section>
-${lembretesCard()}
+${lembretesCard()}${lembCard()}
 <h2 class="sec-t">Missões de hoje</h2>${missoesCard()}
 <h2 class="sec-t">Sua ofensiva</h2>${streakCard()}
 <h2 class="sec-t">Amigos do Porquinho Rosa</h2>${amigosCard()}${avisoExemplo()}</div>`},
@@ -1229,14 +1252,13 @@ var hd=document.querySelector('.hist thead tr'),rows=[].slice.call(document.quer
 q.push(c);s=c;tot=Math.ceil(document.documentElement.scrollHeight);at=[].map.call(document.querySelectorAll('header,.kpis,.grid,section.card,.card.sub,.sub2>div,.bn,.hb>*,.tp2>div>*,.lim2>div,.obj,.leg,.gb,.vb,.vlab,.glab,tr,h2,h3'),function(e){var r=e.getBoundingClientRect();return [r.top+scrollY,r.bottom+scrollY,/^H[23]$/.test(e.tagName)||e.classList.contains('gh')]})}
 return JSON.stringify({tot:tot,q:q})}<\/script>`:''}</body></html>`}
 function resumoTexto(tipo,mm){const P=periodo(tipo,mm),d=dadosPer(P.meses);return [`Porquinho Rosa · ${P.titulo}`,`Entradas: ${brl(d.E)}`,`Saídas: ${brl(d.G)}`,`Saldo: ${brl(r2(P.meses.reduce((a,m)=>a+saldoMes(m),0)))}`,...(P.meses.length>1?['','Mês a mês:',...d.meses.filter(x=>x[1]||x[2]).map(([m,e,g])=>`• ${mesNome(m)}: +${brl(e)} / −${brl(g)}`)]:[]),'',...d.nat.map(([n,v])=>`${n}: ${brl(v)} (${pc(v,d.G)})`),`Fixos: ${brl(d.fx)} · Variáveis: ${brl(d.G-d.fx)}`,'','Por categoria:',...d.cats.filter(c=>c[1]>0).map(([k,v])=>`• ${catOf(k)[1]}: ${brl(v)} (${pc(v,d.G)})`),...(d.juntar.length?['','Sonhos:',...d.juntar.map(([n,m,g,a])=>`• ${n}: ${brl(g)} de ${brl(a)}`)]:[])].join('\n')}
-let DL=null;
 const MESES=Array.from({length:12},(_,k)=>{const s=new Date(2026,k,1).toLocaleDateString('pt-BR',{month:'long'});return s[0].toUpperCase()+s.slice(1)});
 function anosDados(){const ds=[...S.gastos,...S.entradas].map(x=>+x.data.slice(0,4)),a=agoraBR().getFullYear(),min=Math.min(a,...ds);const r=[];for(let y=a;y>=min;y--)r.push(y);return r}
 function relMM(){const sh=sheet||{},ano=$('#r-ano')?+$('#r-ano').value:+sh.mm.slice(0,4);let m=+sh.mm.slice(5,7);if($('#r-mes'))m=+$('#r-mes').value;else if($('#r-tri'))m=(+$('#r-tri').value-1)*3+1;return ano+'-'+pad(m)}
 function formRel(mm,tipo){tipo=tipo||'mensal';const [y,m]=mm.split('-').map(Number),q=Math.floor((m-1)/3)+1;
   const anos=`<select id="r-ano" aria-label="Ano">${anosDados().map(a=>`<option value="${a}" ${a===y?'selected':''}>${a}</option>`).join('')}</select>`;
   const sel=tipo==='mensal'?`<select id="r-mes" aria-label="Mês">${MESES.map((n,k)=>`<option value="${k+1}" ${k+1===m?'selected':''}>${n}</option>`).join('')}</select>${anos}`:tipo==='trimestral'?`<select id="r-tri" aria-label="Trimestre">${[1,2,3,4].map(t=>`<option value="${t}" ${t===q?'selected':''}>${t}º trimestre</option>`).join('')}</select>${anos}`:anos;
-  abrir({t:'rel',mm,tipo},`<form id="f-rel"><h2 id="shtit">Baixar relatório</h2><p class="mut" style="margin:-4px 0 14px">${window.Android&&Android.salvarPdf?'Um PDF com entradas, saídas, categorias, limites e sonhos, salvo na pasta Downloads do celular.':'Um resumo com entradas, saídas, categorias, limites e sonhos. Abre no navegador e dá para salvar em PDF.'}</p>
+  abrir({t:'rel',mm,tipo},`<form id="f-rel"><h2 id="shtit">Baixar relatório</h2><p class="mut" style="margin:-4px 0 14px">${window.Android&&Android.salvarPdf?'Um PDF com entradas, saídas, categorias, limites e sonhos, salvo na pasta Downloads do celular.':'Um resumo com entradas, saídas, categorias, limites e sonhos. No app instalado, ele é salvo em PDF.'}</p>
 <div class="f"><span class="lb">Período</span><div class="seg seg3">${PER.map(([k,l])=>`<button type="button" data-act="perrel" data-p="${k}" aria-pressed="${k===tipo}">${l}</button>`).join('')}</div></div>
 <div class="f"><span class="lb">${tipo==='mensal'?'Qual mês?':tipo==='trimestral'?'Qual trimestre?':'Qual ano?'}</span><div class="sels">${sel}</div></div>
 <p class="relp" id="r-lbl">${periodo(tipo,mm).titulo}</p>
@@ -1244,8 +1266,7 @@ function formRel(mm,tipo){tipo=tipo||'mensal';const [y,m]=mm.split('-').map(Numb
 function exportar(tipo,mm){const P=periodo(tipo,mm),fb=()=>abrir({t:'res'},`<h2 id="shtit">Resumo · ${P.titulo}</h2><p class="mut" style="margin:-4px 0 12px">Não deu para salvar o arquivo por aqui. Copie o resumo abaixo e cole onde quiser, como no WhatsApp.</p><div class="f"><textarea id="f-txt" readonly aria-label="Resumo do período" style="min-height:220px;font:14px/1.5 Nunito,sans-serif">${esc(resumoTexto(tipo,mm))}</textarea></div><div class="btns"><button class="btn" data-act="copiar">Copiar resumo</button></div>`);
   if(window.Android&&Android.salvarPdf){fechar();toast('Gerando o PDF...');Android.salvarPdf(`Porquinho Rosa - relatório ${P.arq}.pdf`,relatorio(tipo,mm,true));return}
   if(window.Android&&Android.compartilhar){fechar();Android.compartilhar(`Porquinho Rosa - relatório ${P.arq}.html`,relatorio(tipo,mm));return}
-  if(!DL)return fb();
-  fechar();DL.save({filename:`Porquinho Rosa - relatório ${P.arq}.html`,data:relatorio(tipo,mm)}).then(()=>toast('Relatório salvo! Abra o arquivo para ver ou imprimir.'),e=>{if(e&&(e.code==='declined'||e.code==='rate_limited'))return;fb()})}
+  fb()}
 
 const SOBRE=['Animado com toda primeira vez. Foi o primeiro a acreditar no seu porquinho.','Anota tudo num caderninho e não deixa nenhum grão de milho escapar.','Calma e constante. Acredita que um pouquinho todo dia vira muito.','Não para nunca: está com você há um mês inteiro, sem pular um dia!','Adora ver o dinheiro boiando seguro no cofrinho.','Fofinha e sonhadora. Comemora cada sonho que vira realidade.','Fiel escudeiro dos sonhos. Late baixinho quando o gasto chega perto.','Trabalhadeira e caprichosa. Sabe que o que sobra hoje adoça o amanhã.','Elegante e misteriosa. Sempre escolhe o acessório certo.','Sábia e precavida. Sempre guarda um pouquinho para os imprevistos.'];
 const ART=['o','a','a','o','o','a','o','a','a','a'];
@@ -1407,7 +1428,7 @@ function festa(mt){const old=$('#festa');if(old)old.remove();const cores=['#ff7a
 function pulo(){const p=$('#pig');if(!p)return;p.classList.remove('pulo');void p.offsetWidth;p.classList.add('pulo')}
 function toast(msg,fn){const t=$('#toast');t.innerHTML='<span></span>'+(fn?'<button data-act="desfazer">Desfazer</button>':'');t.firstChild.textContent=msg;t.hidden=false;undo=fn||null;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true;undo=null},4500)}
 const SHX='<button class="sh-x" type="button" data-act="fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
-function abrir(o,html){sheet=o;$('#shbox').innerHTML=SHX+html.replace(/<button class="voltar sh-voltar"[^>]*>[^<]*<\/button>/g,'');$('#sheet').hidden=false;const f=$('#shbox input:not([type=radio]):not([type=hidden]),#shbox textarea')||$('#shbox button:not(.sh-x)');if(f)setTimeout(()=>f.focus(),30)}
+function abrir(o,html){sheet=o;$('#shbox').innerHTML=SHX+html.replace(/<button class="voltar sh-voltar"[^>]*>[^<]*<\/button>/g,'');$('#sheet').hidden=false;const f=$('#shbox input:not([type=radio]):not([type=hidden]),#shbox textarea')||$('#shbox button:not(.sh-x)');if(f)setTimeout(()=>{if(!$('#shbox').contains(document.activeElement))f.focus()},30)}
 function fechar(){if(tutS===1&&sheet&&sheet.t==='meta'){tutS=0;S.tutSonhos=true;save()}$('#sheet').hidden=true;sheet=null}
 /* ===== Primeiro acesso (onboarding) ===== */
 const FIXAS=[['aluguel','Aluguel','casa'],['luz','Luz','casa'],['agua','Água','casa'],['internet','Internet','casa'],['celular','Celular','casa'],['streaming','Streaming','assinaturas'],['transporte','Transporte','transporte'],['academia','Academia','saude']];
@@ -1554,7 +1575,7 @@ window.voltarAndroid=()=>{
   if(tab==='entradas'||tab==='saidas'){irPara(origem);return true}
   if(tab!=='inicio'){irPara('inicio');return true}
   return false};
-function irPara(t){if(t!==tab)dicaPausa=false;if(t==='metas'&&S.onb&&!S.tutSonhos&&!S.sample)setTimeout(tutSonhoIni,350);if(t!=='historico')histQ='';if((t==='entradas'||t==='saidas')&&tab!=='entradas'&&tab!=='saidas'&&tab!=='limites'&&tab!=='gastotipo')origem=tab==='historico'?'historico':'inicio';document.querySelectorAll('.cor').forEach(r=>r.remove());if(['entradas','saidas','historico','limites','gastotipo'].includes(t)&&tab!==t&&!(['entradas','saidas','historico','limites','gastotipo'].includes(tab)))detMes=mesAtual();tab=t;window.scrollTo(0,0);if(t==='saidas'&&!S.sample&&netOk()&&today()>=R.ult&&premia('ver',5,today())){save();render();toast('+5 pigcoins por conferir suas saídas!')}else render()}
+function irPara(t){if(t!==tab)dicaPausa=false;if(t==='metas'&&S.onb&&!S.tutSonhos&&!S.sample)setTimeout(tutSonhoIni,350);if(t!=='historico')histQ='';if((t==='entradas'||t==='saidas')&&tab!=='entradas'&&tab!=='saidas'&&tab!=='limites'&&tab!=='gastotipo')origem=tab==='historico'?'historico':'inicio';document.querySelectorAll('.cor').forEach(r=>r.remove());if(['entradas','saidas','historico','limites','gastotipo'].includes(t)&&tab!==t&&!(['entradas','saidas','historico','limites','gastotipo'].includes(tab)))detMes=mesAtual();tab=t;window.scrollTo(0,0);if(t==='saidas'&&!S.sample&&netOk()&&today()>=R.ult&&reveza(today())==='ver'&&premia('ver',today())){save();render();toast(`+${PCV.ver} pigcoins por conferir suas saídas!`)}else render()}
 const natChips=(sel,fx)=>`<div class="f"><span class="lb">Tipo de saída</span><div class="chips">${NAT.map(n=>`<label><input type="radio" name="nat" value="${n[0]}" ${n[0]===sel?'checked':''}><i style="background:${n[3]}"></i>${n[2]}</label>`).join('')}</div><p class="hint" id="nat-hint">${natOf(sel)[4]}</p><label class="check"><input type="checkbox" id="f-fixo" ${fx?'checked':''}>Saída fixa, se repete todo mês</label></div>`;
 const PAG=[['dinheiro','Dinheiro'],['pix','Pix'],['debito','Cartão de débito'],['credito','Cartão de crédito']],PAG_E=[['dinheiro','Dinheiro'],['pix','Pix'],['deposito','Depósito'],['ted','TED']],pagNome=k=>(PAG.concat(PAG_E,(S.pagsC||[]).map(x=>[x.k,x.nome])).find(x=>x[0]===k)||[,''])[1];
 const CATS_E_=0;
@@ -1660,14 +1681,17 @@ document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
     if(en>0)S.entradas.push({id:uid(),data:today(),valor:en,desc:'Renda do mês'});S.metas.push({id:uid(),tipo:'juntar',nome:$('#f-nome').value.trim()||'Minha reserva',onde:$('#f-onde').value.trim().slice(0,40),alvo:a,criada:today()});save();fechar();render();toast('Prontinho! Oinc!')}
   if(id==='f-tut'){document.querySelectorAll('[data-tut]').forEach(i=>{const mt=S.metas.find(m=>m.id===i.dataset.tut),v=num(i.value||'0')||0;if(mt){mt.mes=v>0?v:0;syncSonhoMes(mt)}});S.tutSonhos=true;save();fechar();render();toast('Prontinho! Valores por mês salvos.');return}
     if(id==='f-depedit'){const v=num($('#f-valor').value);if(!(v>0))return erro('Digite um valor, por exemplo 25,90.');if(!dataOk())return;const d=S.depositos.find(x=>x.id===sheet.id);if(d){const nv=d.valor>0?v:-v,sal=r2(guardadoMeta(d.metaId)-d.valor+nv);if(sal<0&&sal<guardadoMeta(d.metaId))return erro(d.valor>0?'Esse valor deixaria o sonho negativo, porque já teve retirada.':`Só tem ${brl(r2(guardadoMeta(d.metaId)-d.valor))} guardado nesse sonho.`);d.valor=nv;d.data=$('#f-data').value||d.data;const gl=d.gid&&S.gastos.find(x=>x.id===d.gid);if(gl){gl.valor=Math.abs(d.valor);gl.data=d.data}}save();fechar();render();toast('Atualizado.');return}
+  if(id==='f-lemb'){const [h,m]=$('#f-hora').value.split(':').map(Number);AND.lembrete(true,h,m);return}
   if(id==='f-rel'){exportar(sheet.tipo,relMM());return}
   if(id==='f-rest'){let o=null;try{o=JSON.parse($('#f-txt').value)}catch(x){}
     if(!backupOk(o))return erro('Esse texto não parece um backup completo do Porquinho Rosa. Seus dados continuam como estavam.');
-    const s0=S,r0=R,p=lePremio(o),sv=localStorage.getItem(K);
-    try{S=o;migra();if(S.onb===undefined)S.onb=true;if(p)usaPremio(p);else usaPremio({r:r0,itens:[...s0.loja.itens],gasto:s0.loja.gasto});['pcL','relogio','vistos','bonusExtra','videosTot','vid','ofBon','premio','selo'].forEach(k=>delete S[k]);S.pcIds=null;S.pen={};tab='inicio';fechar();render();aplicaTema();save();toast(p?'Backup restaurado.':'Backup restaurado. As pigcoins e os itens deste celular foram mantidos.')}
+    const s0=S,r0=R,novo=celularNovo(),int=backupIntacto(o),p=int&&novo?lePremio(o):null,sv=localStorage.getItem(K);
+    try{S=o;migra();if(S.onb===undefined)S.onb=true;delete S.tudo;if(p){p.r.id=r0.id;usaPremio(p)}else usaPremio({r:r0,itens:[...s0.loja.itens],gasto:s0.loja.gasto});['pcL','relogio','vistos','bonusExtra','videosTot','vid','ofBon','premio','selo'].forEach(k=>delete S[k]);S.pcIds=null;S.pen={};tab='inicio';fechar();render();aplicaTema();save();toast(p?'Backup restaurado.':int||!novo?'Backup restaurado. As pigcoins e os itens deste celular foram mantidos.':'Backup restaurado, sem as pigcoins: o texto é de uma versão antiga ou foi alterado.')}
     catch(x){S=s0;R=r0;try{localStorage.setItem(K,sv)}catch(y){}tab='inicio';fechar();render();toast('Não deu para restaurar esse backup. Seus dados continuam como estavam.')}}
 });
 // Confere o backup inteiro antes de trocar qualquer dado.
+window.backupLido=t=>{const x=$('#f-txt');if(sheet&&sheet.t==='rest'&&x){x.value=t;$('#f-err').textContent='';$('#bk-ok').textContent='Arquivo carregado. Toque em Restaurar para confirmar.'}};
+window.backupErro=()=>{if(sheet&&sheet.t==='rest')erro('Não deu para ler esse arquivo. Escolha o arquivo .txt do backup.')};
 function backupOk(o){const id=/^[\w-]{1,40}$/,dt=/^\d{4}-\d{2}-\d{2}$/,L=k=>Array.isArray(o[k]),mov=x=>x&&id.test(x.id)&&typeof x.valor==='number'&&isFinite(x.valor)&&dt.test(x.data);
   return !!(o&&o.v===2&&L('gastos')&&L('entradas')&&L('metas')&&L('depositos')&&o.loja&&Array.isArray(o.loja.itens)&&o.gastos.every(mov)&&o.entradas.every(mov)&&o.depositos.every(mov)&&o.metas.every(m=>m&&id.test(m.id)&&m.alvo>0)&&(!o.series||(L('series')&&o.series.every(z=>z&&id.test(z.id)&&z.dados&&Array.isArray(z.pulados)))))}
 function coracao(x,y){const s=document.createElement('span');s.className='cor';s.style.left=x+'px';s.style.top=y+'px';s.style.setProperty('--dx',(Math.random()*40-20).toFixed(0)+'px');s.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 21C5 16 2 12.5 2 8.5C2 5.5 4.3 3.5 7 3.5c2 0 3.6 1 5 3c1.4-2 3-3 5-3c2.7 0 5 2 5 5c0 4-3 7.5-10 12.5z" fill="#ff5f8f" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';document.body.appendChild(s);setTimeout(()=>s.remove(),1700)}
@@ -1752,16 +1776,23 @@ document.addEventListener('click',e=>{const fofo=e.target.closest('#pig,.amigo')
   else if(a==='missaoguardar'){if(S.metas.some(m=>m.tipo==='juntar'&&!m.concluida))formMov('gasto',null,true,true,true);else irPara('metas')}
   else if(a==='missaosaida')formMov('gasto',null,true,true);
   else if(a==='anotarsaida')formMov(b.dataset.tv||'gasto',null,b.dataset.trava==='1',true);
-  else if(a==='semsaida'){const t=today();S.semSaida=S.semSaida||[];if(!S.semSaida.includes(t))S.semSaida.push(t);(S.pen=S.pen||{}).an=1;save();if(sheet)fechar();render();pulo();toast(pcMsg('Dia sem movimentações anotado',t),()=>{S.semSaida=S.semSaida.filter(d=>d!==t);save();render()})}
+  else if(a==='semsaida'){const t=today();S.semSaida=S.semSaida||[];if(!S.semSaida.includes(t))S.semSaida.push(t);(S.pen=S.pen||{}).an=1;S.ultAn=today();save();if(sheet)fechar();render();pulo();toast(pcMsg('Dia sem movimentações anotado',t),()=>{S.semSaida=S.semSaida.filter(d=>d!==t);save();render()})}
   else if(a==='gtipo'){gtTipo=b.dataset.t;gtKind=b.dataset.k||'g';irPara('gastotipo')}
   else if(a==='amigo'){const k=+b.dataset.i,bi=BICHOS[k],[t,d,ok,pr]=conquistas()[k];abrir({t:'amigo'},`<div class="amigo-hero ${ok?'':'off'}">${corpoInteiro(k)}</div><h2 id="shtit" style="text-align:center">${ok?`${bi.nome}, ${ART[k]} ${bi.bicho.toLowerCase()}`:'Amigo misterioso'}</h2><p class="mut" style="text-align:center;margin:0 0 12px">${ok?SOBRE[k]:'Esse amigo ainda está escondido. Ele aparece quando você completar a conquista abaixo.'}</p><div class="amigo-info"><b>${ok?'Chegou quando você completou':'Para conhecer'}</b><span>${t}: ${d.charAt(0).toLowerCase()+d.slice(1)}${!ok&&pr?` (${pr})`:''}</span></div>`)}
   else if(a==='atualizar'){if(window.Android&&Android.atualizar&&UPD.url)Android.atualizar(UPD.url)}
-  else if(a==='video'){if(AND&&AND.anuncio&&!netOk())return toast(SEMNET);if(vidHoje()>=VIDMAX)return toast(`Você já assistiu os ${VIDMAX} vídeos de hoje. Volte amanhã para ganhar mais!`);if(window.Android&&Android.anuncio){Android.anuncio();return}abrir({t:'video'},`<h2 id="shtit">Em breve!</h2><p class="mut" style="margin:-4px 0 14px">Logo você vai poder assistir a um vídeo curtinho para ganhar mais pigcoins. Por enquanto, complete as missões de hoje.</p><div class="btns"><button class="btn" data-act="fechar">Entendi</button></div>`)}
-  else if(a==='ajustes')fechaPops(),abrir({t:'aj'},`<h2 id="shtit">Backup</h2><p class="mut" style="margin:-4px 0 12px">Os dados ficam guardados só neste celular. De vez em quando, copie um backup e guarde no seu WhatsApp.</p><div class="btns"><button class="btn sec" data-act="backup">Copiar backup</button><button class="btn sec" data-act="restaurar">Restaurar backup</button></div>`);
-  else if(a==='backup')abrir({t:'bk'},`<h2 id="shtit">Backup</h2><p class="mut" style="margin:-4px 0 12px">Copie este texto e guarde num lugar seguro.</p><div class="f"><textarea id="f-txt" readonly aria-label="Texto do backup">${esc(empacota())}</textarea></div><div class="btns"><button class="btn" data-act="copiar">Copiar texto</button></div>`);
+  else if(a==='video'){if(vidHoje()>=VIDMAX)return toast(`Você já assistiu os ${VIDMAX} vídeos de hoje. Volte amanhã para ganhar mais!`);pedeAnuncio('extra')}
+  else if(a==='lembrete'){fechaPops();formLembrete()}
+  else if(a==='lembnao'){S.lembVisto=true;save();render();toast('Tudo bem! Você pode ligar depois em Menu › Lembrete.')}
+  else if(a==='lembdesliga'){AND.lembrete(false,20,0);fechar();render();toast('Lembrete desligado.')}
+  else if(a==='lembconfig'){fechar();AND.abrirNotificacoes()}
+  else if(a==='missaoad')pedeAnuncio('missao');
+  else if(a==='ajustes')fechaPops(),abrir({t:'aj'},`<h2 id="shtit">Backup</h2><p class="mut" style="margin:-4px 0 12px">Os dados ficam guardados só neste celular. De vez em quando, salve um backup fora dele, como no Google Drive ou no seu e-mail.</p>${AND&&AND.salvarBackup?'<div class="btns col"><button class="btn" data-act="bksalvar">Salvar arquivo de backup</button><button class="btn sec" data-act="bkenviar">Enviar para outro app</button><button class="btn sec" data-act="restaurar">Restaurar backup</button></div><button class="link" data-act="backup" style="margin-top:8px">Copiar como texto</button>':'<div class="btns"><button class="btn sec" data-act="backup">Copiar backup</button><button class="btn sec" data-act="restaurar">Restaurar backup</button></div>'}`);
+  else if(a==='bksalvar'||a==='bkenviar'){const n=`Porquinho Rosa - backup ${today().split('-').reverse().join('-')}.txt`;fechar();if(a==='bksalvar')AND.salvarBackup(n,textoBackup());else AND.enviarBackup(n,textoBackup())}
+  else if(a==='bkabrir')AND.abrirBackup();
+  else if(a==='backup')abrir({t:'bk'},`<h2 id="shtit">Backup</h2><p class="mut" style="margin:-4px 0 12px">Copie este texto e guarde num lugar seguro.${textoBackup().length>6e4?' <b>Ele é grande demais para uma mensagem do WhatsApp, que corta o final.</b> Prefira salvar o arquivo.':''}</p><div class="f"><textarea id="f-txt" readonly aria-label="Texto do backup">${esc(textoBackup())}</textarea></div><div class="btns"><button class="btn" data-act="copiar">Copiar texto</button></div>`);
   else if(a==='copiar'&&window.Android&&Android.copiar){Android.copiar($('#f-txt').value);toast(sheet&&sheet.t==='res'?'Resumo copiado!':'Backup copiado!')}
   else if(a==='copiar'){const t=$('#f-txt'),falha=()=>{t.select();toast('Selecione e copie o texto.')};try{navigator.clipboard.writeText(t.value).then(()=>toast(sheet&&sheet.t==='res'?'Resumo copiado!':'Backup copiado!'),falha)}catch(x){falha()}}
-  else if(a==='restaurar')abrir({t:'rest'},`<form id="f-rest"><h2 id="shtit">Restaurar backup</h2><div class="f"><label for="f-txt">Cole aqui o texto do backup</label><textarea id="f-txt"></textarea></div><p class="err" id="f-err"></p><div class="btns"><button class="btn" type="submit">Restaurar</button></div></form>`);
+  else if(a==='restaurar')abrir({t:'rest'},`<form id="f-rest"><h2 id="shtit">Restaurar backup</h2><p class="mut" style="margin:-4px 0 12px">As anotações deste celular serão trocadas pelas do backup.</p>${AND&&AND.abrirBackup?'<div class="btns" style="margin-bottom:14px"><button class="btn sec" type="button" data-act="bkabrir">Escolher arquivo</button></div><p class="status in" id="bk-ok" style="margin:-6px 0 12px"></p>':''}<div class="f"><label for="f-txt">${AND&&AND.abrirBackup?'Ou cole aqui':'Cole aqui'} o texto do backup</label><textarea id="f-txt"></textarea></div><p class="err" id="f-err"></p><div class="btns"><button class="btn" type="submit">Restaurar</button></div></form>`);
   else if(a==='zerar')fechaPops(),abrir({t:'zerar'},`<button class="voltar sh-voltar" data-act="menuvoltar">‹ Voltar</button><h2 id="shtit">Apagar todos os dados?</h2><p class="mut" style="margin:-4px 0 12px">${S.sample?'Os dados de exemplo serão apagados e o porquinho fica prontinho para você.':'Saídas, entradas, sonhos, pigcoins e itens da lojinha serão apagados deste celular. <b>Isso não pode ser desfeito.</b> Se quiser, copie um backup antes.'}</p><div class="btns"><button class="btn perigo-p" data-act="confzerar">Sim, apagar tudo</button><button class="btn sec" data-act="fechar">Cancelar</button></div>`);
   else if(a==='confzerar'){S=vazioS();R=rNovo();save();fechar();tab='inicio';render();obIni()}
 });

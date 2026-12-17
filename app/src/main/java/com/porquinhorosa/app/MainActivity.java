@@ -1,12 +1,15 @@
 package com.porquinhorosa.app;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -37,7 +40,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -64,6 +69,12 @@ public class MainActivity extends Activity {
     private static final int PAG_H = 842;
     private static final int MARGEM = 28;
     private static final int LARG_CSS = 794;
+
+    private static final int PEDIDO_NOTIFICACAO = 71;
+    private static final int PEDIDO_SALVAR = 72;
+    private static final int PEDIDO_ABRIR = 73;
+    /** Um backup de muitos anos tem poucos megabytes. Acima disso, não é um backup do app. */
+    private static final int MAIOR_BACKUP = 20 * 1024 * 1024;
 
     private WebView web;
     private FrameLayout raiz;
@@ -164,6 +175,12 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        Lembrete.aoAbrir(this);
+    }
+
+    @Override
     protected void onDestroy() {
         limparPdf();
         if (web != null) {
@@ -227,6 +244,155 @@ public class MainActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    /* ===== Lembrete diário ===== */
+
+    /** Horário escolhido, guardado enquanto o Android pergunta se pode mostrar notificações. */
+    private int horaPedida = 20;
+    private int minutoPedido = 0;
+
+    private void ligarLembrete(int hora, int minuto) {
+        horaPedida = hora;
+        minutoPedido = minuto;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, PEDIDO_NOTIFICACAO);
+            return;
+        }
+        concluirLembrete();
+    }
+
+    private void concluirLembrete() {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        boolean pode = nm != null && nm.areNotificationsEnabled();
+        if (pode) {
+            Lembrete.ligar(this, horaPedida, minutoPedido);
+        }
+        responder("window.lembreteStatus && window.lembreteStatus('" + (pode ? "ok" : "negado") + "')");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int pedido, String[] permissoes, int[] respostas) {
+        super.onRequestPermissionsResult(pedido, permissoes, respostas);
+        if (pedido == PEDIDO_NOTIFICACAO) {
+            concluirLembrete();
+        }
+    }
+
+    private void responder(String js) {
+        runOnUiThread(() -> {
+            if (web != null) {
+                web.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    /* ===== Backup em arquivo ===== */
+
+    private File arquivoBackup() {
+        File pasta = new File(getCacheDir(), "relatorios");
+        if (!pasta.exists() && !pasta.mkdirs()) {
+            throw new IllegalStateException("pasta");
+        }
+        return new File(pasta, "Porquinho Rosa - backup.txt");
+    }
+
+    private void prepararBackup(String texto) throws java.io.IOException {
+        try (Writer out = new OutputStreamWriter(new FileOutputStream(arquivoBackup()), StandardCharsets.UTF_8)) {
+            out.write(texto == null ? "" : texto);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void escolherOndeSalvar(String nome, String texto) {
+        try {
+            prepararBackup(texto);
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_TITLE, nome);
+            startActivityForResult(i, PEDIDO_SALVAR);
+        } catch (Exception e) {
+            avisar("Não deu para salvar o backup. Use Enviar para outro app.");
+        }
+    }
+
+    private void enviarArquivoBackup(String nome, String texto) {
+        try {
+            prepararBackup(texto);
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".arquivos", arquivoBackup());
+            Intent envio = new Intent(Intent.ACTION_SEND);
+            envio.setType("text/plain");
+            envio.putExtra(Intent.EXTRA_STREAM, uri);
+            envio.putExtra(Intent.EXTRA_SUBJECT, nome);
+            envio.setClipData(ClipData.newRawUri(nome, uri));
+            envio.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(envio, "Enviar o backup"));
+        } catch (Exception e) {
+            avisar("Não deu para enviar o backup. Tente de novo.");
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void escolherBackup() {
+        try {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            startActivityForResult(i, PEDIDO_ABRIR);
+        } catch (Exception e) {
+            avisar("Não deu para abrir os arquivos. Cole o texto do backup.");
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    protected void onActivityResult(int pedido, int resultado, Intent dados) {
+        super.onActivityResult(pedido, resultado, dados);
+        if (resultado != RESULT_OK || dados == null || dados.getData() == null) {
+            return;
+        }
+        final Uri uri = dados.getData();
+        if (pedido == PEDIDO_SALVAR) {
+            new Thread(() -> {
+                try (InputStream in = new FileInputStream(arquivoBackup());
+                     OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    if (out == null) {
+                        throw new IllegalStateException("saida");
+                    }
+                    out.write(ler(in));
+                    avisar("Backup salvo!");
+                } catch (Exception e) {
+                    avisar("Não deu para salvar o backup. Tente de novo.");
+                }
+            }).start();
+        } else if (pedido == PEDIDO_ABRIR) {
+            new Thread(() -> {
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    if (in == null) {
+                        throw new IllegalStateException("entrada");
+                    }
+                    String texto = new String(ler(in), StandardCharsets.UTF_8);
+                    responder("window.backupLido && window.backupLido(" + JSONObject.quote(texto) + ")");
+                } catch (Exception e) {
+                    responder("window.backupErro && window.backupErro()");
+                }
+            }).start();
+        }
+    }
+
+    private static byte[] ler(InputStream in) throws java.io.IOException {
+        ByteArrayOutputStream saida = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            saida.write(buf, 0, n);
+            if (saida.size() > MAIOR_BACKUP) {
+                throw new java.io.IOException("grande");
+            }
+        }
+        return saida.toByteArray();
     }
 
     /* ===== Hora da internet e selo ===== */
@@ -472,7 +638,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Funções que a página pode chamar: hora da internet, selo das pigcoins, relatório, copiar texto, tema e atualização. */
+    /** Funções que a página pode chamar: hora da internet, selo das pigcoins, lembrete, backup, relatório, copiar texto, tema e atualização. */
     private class Ponte {
 
         /** Versão mostrada no menu, como 1.1.0. */
@@ -491,6 +657,60 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void pedirHora() {
             buscarHora();
+        }
+
+        /** Situação do lembrete: ligado ou não, e o horário. */
+        @JavascriptInterface
+        public String lembreteEstado() {
+            return Lembrete.estado(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void lembrete(boolean ligado, int hora, int minuto) {
+            if (ligado) {
+                runOnUiThread(() -> ligarLembrete(hora, minuto));
+            } else {
+                Lembrete.desligar(MainActivity.this);
+            }
+        }
+
+        /** A pessoa já anotou algo neste dia (aaaa-mm-dd): o lembrete de hoje não precisa aparecer. */
+        @JavascriptInterface
+        public void anotou(String dia) {
+            Lembrete.anotou(MainActivity.this, dia);
+        }
+
+        @JavascriptInterface
+        public void abrirNotificacoes() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    } else {
+                        i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+                    }
+                    startActivity(i);
+                } catch (Exception e) {
+                    avisar("Abra as configurações do celular e permita as notificações do Porquinho Rosa.");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void salvarBackup(String nome, String texto) {
+            runOnUiThread(() -> escolherOndeSalvar(nome, texto));
+        }
+
+        @JavascriptInterface
+        public void enviarBackup(String nome, String texto) {
+            runOnUiThread(() -> enviarArquivoBackup(nome, texto));
+        }
+
+        @JavascriptInterface
+        public void abrirBackup() {
+            runOnUiThread(MainActivity.this::escolherBackup);
         }
 
         /** Assina o bloco das pigcoins. Se o texto for mudado fora do app, a assinatura não bate. */
