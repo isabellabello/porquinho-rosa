@@ -1,16 +1,17 @@
+## Novidades
+
+- **Relógio para escolher o horário do lembrete:** toque ou arraste os ponteiros para definir a hora e os minutos. Agora é possível escolher qualquer horário do dia.
+- **Aviso de teste:** no menu Lembrete diário, o botão "Enviar um aviso de teste" mostra na hora se as notificações estão chegando ao celular.
+
 ## Melhorias
 
-- **Investimento que vira gasto:** ao retirar dinheiro de um sonho e escolher "Vai ser um gasto", o valor aparece somente em Saídas. Ele não entra mais no histórico de Entradas.
-- **Listas divididas do jeito certo:** o investimento diminui e o gasto aparece separado. Por exemplo, R$ 170,00 investidos viram R$ 100,00 de investimento e R$ 70,00 de gasto, na tela Saídas, no Histórico, na busca e no relatório.
-- **Dinheiro que volta para o saldo:** o investimento também diminui em Saídas, e a retirada aparece no histórico de Entradas. O mesmo dinheiro não aumenta o saldo duas vezes.
-- As mesmas regras valem ao excluir um sonho que tem dinheiro guardado.
-- Quando o gasto usa dinheiro guardado em meses anteriores, um aviso explica por que ele não diminui o saldo do mês.
+- **Barra do mês ligada às entradas:** a barra começa verde e diminui conforme os gastos (vermelho) e os investimentos (roxo) são anotados.
+- **Saldo negativo:** quando sai mais do que entrou, o verde dá lugar ao cinza, na proporção do valor que passou das entradas. Uma mensagem informa quanto foi gasto a mais.
+- **Você escolhe as opções:** categoria, tipo de saída, forma de pagamento, sonho e as opções do primeiro acesso não vêm mais marcadas. Para agilizar, somente "Uma vez" e "Hoje" já aparecem selecionados, e podem ser alterados. Se faltar alguma escolha, o app mostra qual é.
+- O porquinho volta a ficar preocupado, e não triste, quando o saldo do mês está negativo.
 
 ## Correções
 
-- **Reservado para sonhos:** o valor agora diminui quando você guarda dinheiro em um sonho e mostra quanto ainda falta distribuir no mês. Antes, ele podia somar os valores e passar do total reservado.
-- As retiradas já anotadas são ajustadas sozinhas, sem mudar o saldo.
-
-## Como atualizar
-
-Ao abrir o aplicativo, toque em **Atualizar** no aviso da tela inicial. Se preferir, baixe o arquivo `.apk` abaixo e instale por cima da versão atual. Seus dados continuam salvos.
+- **Lembrete diário:** a notificação agora aparece todos os dias no horário escolhido, com o app aberto ou fechado. Antes, ela não aparecia nos dias em que já havia alguma anotação.
+- O aviso que não pôde aparecer porque o celular estava desligado é mostrado assim que ele é ligado, se o atraso for menor que seis horas.
+- O ícone de seta dos campos de seleção está com o espaçamento correto.

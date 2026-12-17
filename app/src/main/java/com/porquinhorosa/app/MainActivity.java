@@ -416,7 +416,7 @@ public class MainActivity extends Activity {
 
     private void concluirLembrete() {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        boolean pode = nm != null && nm.areNotificationsEnabled();
+        boolean pode = nm != null && Lembrete.podeAvisar(this);
         if (pode) {
             Lembrete.ligar(this, horaPedida, minutoPedido);
         }
@@ -904,10 +904,48 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** A pessoa já anotou algo neste dia (aaaa-mm-dd): o lembrete de hoje não precisa aparecer. */
+        /** A pessoa já anotou algo neste dia (aaaa-mm-dd): o lembrete de hoje muda a frase. */
         @JavascriptInterface
         public void anotou(String dia) {
             Lembrete.anotou(MainActivity.this, dia);
+        }
+
+        /** Mostra um aviso agora, para conferir se ele aparece. */
+        @JavascriptInterface
+        public void lembreteTeste() {
+            runOnUiThread(() -> {
+                boolean pode = Lembrete.podeAvisar(MainActivity.this);
+                if (pode) {
+                    Lembrete.testar(MainActivity.this);
+                }
+                responder("window.lembreteStatus && window.lembreteStatus('" + (pode ? "teste" : "negado") + "')");
+            });
+        }
+
+        /** Android 12 ou mais novo: tela "Alarmes e lembretes", que libera o aviso no minuto certo. */
+        @JavascriptInterface
+        public void pedirHoraCerta() {
+            runOnUiThread(() -> {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName())));
+                    }
+                } catch (Exception e) {
+                    avisar("Abra as configurações do celular e permita os alarmes do Porquinho Rosa.");
+                }
+            });
+        }
+
+        /** Configurações do app no celular: bateria e notificações. */
+        @JavascriptInterface
+        public void abrirConfigApp() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+                } catch (Exception e) {
+                    avisar("Abra as configurações do celular e procure o Porquinho Rosa.");
+                }
+            });
         }
 
         /** Abre a Play Store no componente que mostra as telas do app (Android System WebView ou Chrome). */
