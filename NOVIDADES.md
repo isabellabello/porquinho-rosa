@@ -1,22 +1,15 @@
-## Novidades
-
-- **Retirada de sonhos com destino:** ao tirar dinheiro de um sonho, você escolhe para onde ele vai: voltar para o saldo, ir para outro sonho ou virar um gasto. Cada escolha aparece no lugar certo do Histórico e do relatório.
-- **Excluir um sonho com dinheiro guardado:** as mesmas opções aparecem, além de apenas excluir o sonho.
-
 ## Melhorias
 
-- **Uma regra só para as contas:** o saldo é sempre o total de entradas menos o total de saídas. As retiradas antigas foram organizadas nesse formato, sem mudar o saldo de nenhum mês.
-- **Janelas no topo:** todas abrem pela parte de cima, e o teclado só aparece quando você toca no campo.
-- **Avisos mais simples:** os avisos de missões foram retirados das mensagens. As missões do dia continuam na tela inicial.
-- Ao concluir um sonho, o aplicativo lembra que a compra não precisa ser anotada de novo.
+- **Investimento que vira gasto:** ao retirar dinheiro de um sonho e escolher "Vai ser um gasto", o valor aparece somente em Saídas. Ele não entra mais no histórico de Entradas.
+- **Listas divididas do jeito certo:** o investimento diminui e o gasto aparece separado. Por exemplo, R$ 170,00 investidos viram R$ 100,00 de investimento e R$ 70,00 de gasto, na tela Saídas, no Histórico, na busca e no relatório.
+- **Dinheiro que volta para o saldo:** o investimento também diminui em Saídas, e a retirada aparece no histórico de Entradas. O mesmo dinheiro não aumenta o saldo duas vezes.
+- As mesmas regras valem ao excluir um sonho que tem dinheiro guardado.
+- Quando o gasto usa dinheiro guardado em meses anteriores, um aviso explica por que ele não diminui o saldo do mês.
 
 ## Correções
 
-- Investimento com data futura não conta mais como dinheiro já guardado no sonho.
-- Excluir um sonho com investimento fixo não deixa mais uma saída sobrando no mês.
-- Um investimento que deixa de ser fixo também sai do valor guardado nos meses seguintes.
-- Mudar o mês de uma conta fixa não cria mais uma conta repetida.
-- Um sonho não pode mais ficar com valor negativo ao editar um investimento fixo.
+- **Reservado para sonhos:** o valor agora diminui quando você guarda dinheiro em um sonho e mostra quanto ainda falta distribuir no mês. Antes, ele podia somar os valores e passar do total reservado.
+- As retiradas já anotadas são ajustadas sozinhas, sem mudar o saldo.
 
 ## Como atualizar
 
