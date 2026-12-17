@@ -1,15 +1,22 @@
+## Novidades
+
+- **Retirada de sonhos com destino:** ao tirar dinheiro de um sonho, você escolhe para onde ele vai: voltar para o saldo, ir para outro sonho ou virar um gasto. Cada escolha aparece no lugar certo do Histórico e do relatório.
+- **Excluir um sonho com dinheiro guardado:** as mesmas opções aparecem, além de apenas excluir o sonho.
+
 ## Melhorias
 
-- **Barra do mês em três cores:** na tela inicial, verde são as entradas, vermelho são os gastos e roxo são os investimentos nos sonhos. Quando o verde passa da metade, o mês está no positivo.
-- **Painel de Saídas mais simples:** mostra só quanto você gastou e quanto investiu nos sonhos.
-- **Retirada de sonho diminui o investido:** ao tirar dinheiro de um sonho, o valor sai do que foi investido e do total de saídas, e aparece na lista de saídas e no Histórico.
-- **Porquinho mais claro:** ele comenta apenas o saldo, as entradas, as saídas, os gastos e os investimentos do mês, além de frases sobre a sua organização e de incentivo. As frases variam ao longo do dia.
-- **Sugestão em porcentagem:** na aba Sonhos, a sugestão de quanto guardar aparece só como 20% do que entra por mês.
+- **Uma regra só para as contas:** o saldo é sempre o total de entradas menos o total de saídas. As retiradas antigas foram organizadas nesse formato, sem mudar o saldo de nenhum mês.
+- **Janelas no topo:** todas abrem pela parte de cima, e o teclado só aparece quando você toca no campo.
+- **Avisos mais simples:** os avisos de missões foram retirados das mensagens. As missões do dia continuam na tela inicial.
+- Ao concluir um sonho, o aplicativo lembra que a compra não precisa ser anotada de novo.
 
 ## Correções
 
-- A tela inicial e o painel de Saídas não descontam mais o que você ainda pretende guardar para os sonhos.
-- O relatório em PDF usa as mesmas contas das telas.
+- Investimento com data futura não conta mais como dinheiro já guardado no sonho.
+- Excluir um sonho com investimento fixo não deixa mais uma saída sobrando no mês.
+- Um investimento que deixa de ser fixo também sai do valor guardado nos meses seguintes.
+- Mudar o mês de uma conta fixa não cria mais uma conta repetida.
+- Um sonho não pode mais ficar com valor negativo ao editar um investimento fixo.
 
 ## Como atualizar
 
