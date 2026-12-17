@@ -9,6 +9,7 @@ import android.content.ContentValues;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
@@ -52,6 +53,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 import java.io.OutputStreamWriter;
@@ -87,8 +89,10 @@ public class MainActivity extends Activity {
     private WebView web;
     private FrameLayout raiz;
     private WebView pdfWeb;
-    /** Evita baixar a mesma atualização duas vezes ao mesmo tempo. */
-    private volatile boolean baixando;
+    /** Número do download em andamento. Muda quando a pessoa cancela ou começa outro. */
+    private final AtomicInteger download = new AtomicInteger();
+    /** Versão que espera a permissão de instalar apps. */
+    private String instalarDepois = "";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -186,6 +190,11 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Lembrete.aoAbrir(this);
+        if (!instalarDepois.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && getPackageManager().canRequestPackageInstalls()) {
+            // A pessoa acabou de dar a permissão: continua a instalação sozinho.
+            instalarAtualizacao(instalarDepois);
+        }
     }
 
     @Override
@@ -239,51 +248,128 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    /** Baixa o APK novo da Release do próprio repositório e abre o instalador do Android. */
-    private void baixarEInstalar(String endereco) {
-        baixando = true;
+    private File arquivoVersao(String versao) {
+        return new File(new File(getCacheDir(), "atualizacao"), "PorquinhoRosa-v" + versao + ".apk");
+    }
+
+    private static boolean versaoValida(String versao) {
+        return versao != null && versao.matches("\\d+\\.\\d+\\.\\d+");
+    }
+
+    /** Confere se o arquivo está inteiro e é mesmo a versão certa deste app. */
+    private boolean apkCerto(File apk, String versao) {
+        if (!apk.isFile()) {
+            return false;
+        }
+        PackageInfo info = getPackageManager().getPackageArchiveInfo(apk.getPath(), 0);
+        return info != null && getPackageName().equals(info.packageName) && versao.equals(info.versionName);
+    }
+
+    /** Baixa o APK da Release do próprio repositório e informa o progresso à página. */
+    private void baixarAtualizacao(final String versao) {
+        final int meu = download.incrementAndGet();
         new Thread(() -> {
             HttpURLConnection con = null;
+            File parte = null;
             try {
-                File pasta = new File(getCacheDir(), "atualizacao");
-                if (!pasta.exists() && !pasta.mkdirs()) {
+                if (BuildConfig.REPO.isEmpty() || !versaoValida(versao)) {
+                    throw new IllegalStateException("versao");
+                }
+                File apk = arquivoVersao(versao);
+                File pasta = apk.getParentFile();
+                if (pasta == null || (!pasta.exists() && !pasta.mkdirs())) {
                     throw new IllegalStateException("pasta");
                 }
-                File apk = new File(pasta, "porquinho-rosa.apk");
-                con = (HttpURLConnection) new URL(endereco).openConnection();
+                // Apaga restos de atualizações anteriores.
+                File[] velhos = pasta.listFiles();
+                if (velhos != null) {
+                    for (File f : velhos) {
+                        f.delete();
+                    }
+                }
+                parte = new File(pasta, "baixando-" + meu + ".parte");
+                // O endereço é montado aqui: só baixa do próprio repositório.
+                con = (HttpURLConnection) new URL("https://github.com/" + BuildConfig.REPO + "/releases/download/v" + versao
+                        + "/PorquinhoRosa-v" + versao + ".apk").openConnection();
                 con.setInstanceFollowRedirects(true);
+                // Sem compressão no caminho, para o tamanho total ser conhecido e a barra ficar certa.
+                con.setRequestProperty("Accept-Encoding", "identity");
                 con.setConnectTimeout(15000);
                 con.setReadTimeout(30000);
                 if (con.getResponseCode() != HttpURLConnection.HTTP_OK) {
                     throw new IllegalStateException("http " + con.getResponseCode());
                 }
-                try (InputStream in = con.getInputStream(); OutputStream out = new FileOutputStream(apk)) {
+                long total = con.getContentLength();
+                long baixado = 0;
+                long ultimo = 0;
+                progresso(meu, 0, total);
+                try (InputStream in = con.getInputStream(); OutputStream out = new FileOutputStream(parte)) {
                     byte[] buf = new byte[16384];
                     int n;
                     while ((n = in.read(buf)) > 0) {
+                        if (download.get() != meu) {
+                            return;
+                        }
                         out.write(buf, 0, n);
+                        baixado += n;
+                        long agora = SystemClock.elapsedRealtime();
+                        if (agora - ultimo > 150) {
+                            ultimo = agora;
+                            progresso(meu, baixado, total);
+                        }
                     }
                 }
-                runOnUiThread(() -> {
-                    Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".arquivos", apk);
-                    Intent instalar = new Intent(Intent.ACTION_VIEW);
-                    instalar.setDataAndType(uri, "application/vnd.android.package-archive");
-                    instalar.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    try {
-                        startActivity(instalar);
-                    } catch (Exception e) {
-                        avisar("Não deu para abrir o instalador do Android.");
-                    }
-                });
+                if ((total > 0 && baixado != total) || !parte.renameTo(apk) || !apkCerto(apk, versao)) {
+                    throw new IllegalStateException("arquivo");
+                }
+                progresso(meu, baixado, baixado);
+                if (download.get() == meu) {
+                    responder("window.updPronta && window.updPronta()");
+                }
             } catch (Exception e) {
-                avisar("Não deu para baixar a atualização. Confira a internet e tente de novo.");
+                if (download.get() == meu) {
+                    responder("window.updErro && window.updErro()");
+                }
             } finally {
-                baixando = false;
                 if (con != null) {
                     con.disconnect();
                 }
+                if (parte != null) {
+                    parte.delete();
+                }
             }
         }).start();
+    }
+
+    private void progresso(int qual, long baixado, long total) {
+        if (download.get() == qual) {
+            responder("window.updProgresso && window.updProgresso(" + baixado + "," + total + ")");
+        }
+    }
+
+    /** Abre o instalador do Android. Se faltar a permissão, abre a tela certa e continua quando a pessoa voltar. */
+    private void instalarAtualizacao(String versao) {
+        File apk = arquivoVersao(versao);
+        if (!versaoValida(versao) || !apkCerto(apk, versao)) {
+            responder("window.updErro && window.updErro()");
+            return;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+                instalarDepois = versao;
+                responder("window.updPermissao && window.updPermissao()");
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                return;
+            }
+            instalarDepois = "";
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".arquivos", apk);
+            Intent instalar = new Intent(Intent.ACTION_VIEW);
+            instalar.setDataAndType(uri, "application/vnd.android.package-archive");
+            instalar.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(instalar);
+        } catch (Exception e) {
+            avisar("Não deu para abrir o instalador do Android.");
+        }
     }
 
     /* ===== Lembrete diário ===== */
@@ -843,26 +929,24 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void atualizar(String versao) {
-            // O endereço é montado aqui: só baixa APKs publicados nas Releases do próprio repositório.
-            if (BuildConfig.REPO.isEmpty() || versao == null || !versao.matches("\\d+\\.\\d+\\.\\d+")) {
-                avisar("Não deu para atualizar agora.");
-                return;
-            }
-            String endereco = "https://github.com/" + BuildConfig.REPO + "/releases/download/v" + versao
-                    + "/PorquinhoRosa-v" + versao + ".apk";
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
-                avisar("Permita que o Porquinho Rosa instale atualizações e toque em Atualizar de novo.");
-                runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + getPackageName()))));
-                return;
-            }
-            if (baixando) {
-                avisar("A atualização já está sendo baixada.");
-                return;
-            }
-            avisar("Baixando a atualização...");
-            baixarEInstalar(endereco);
+        public void baixarVersao(String versao) {
+            baixarAtualizacao(versao);
+        }
+
+        @JavascriptInterface
+        public void cancelarVersao() {
+            download.incrementAndGet();
+        }
+
+        /** O arquivo desta versão já foi baixado e está inteiro? */
+        @JavascriptInterface
+        public boolean versaoBaixada(String versao) {
+            return versaoValida(versao) && apkCerto(arquivoVersao(versao), versao);
+        }
+
+        @JavascriptInterface
+        public void instalarVersao(String versao) {
+            runOnUiThread(() -> instalarAtualizacao(versao));
         }
 
         @JavascriptInterface

@@ -76,7 +76,7 @@ Cada versão instala por cima da anterior sem apagar os dados.
 
 ### Atualização automática
 
-Ao abrir, o app confere a Release mais recente deste repositório. Se houver uma versão nova, aparece o aviso **"Oinc! A versão 1.2.0 chegou"** na tela inicial. Ao tocar em **Atualizar**, o app baixa o APK e abre o instalador do Android; a pessoa só confirma.
+Ao abrir, o app confere a Release mais recente deste repositório. Se houver uma versão nova, aparece o aviso **"Oinc! A versão 1.2.0 chegou"** na tela inicial. Ao tocar em **Atualizar**, o app baixa o APK com uma barra de progresso e, em **Instalar**, abre o instalador do Android; a pessoa só confirma.
 
 - Funciona com o repositório **público** (o app consulta o GitHub sem senha nem token).
 - O app só aceita APKs publicados nas Releases do próprio repositório, e o Android só instala por cima se a assinatura for a mesma.
