@@ -27,6 +27,7 @@ import android.util.Base64;
 import android.view.View;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -88,6 +89,8 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private FrameLayout raiz;
+    /** Quando as telas foram encerradas por falta de memória pela última vez. */
+    private static long ultimaQueda;
     private WebView pdfWeb;
     /** Número do download em andamento. Muda quando a pessoa cancela ou começa outro. */
     private final AtomicInteger download = new AtomicInteger();
@@ -132,6 +135,26 @@ public class MainActivity extends Activity {
                 // O app nunca navega para fora das próprias telas.
                 return !HOST.equals(request.getUrl().getHost());
             }
+
+            /** Celular com pouca memória: o Android encerrou só as telas. Abre de novo em vez de fechar com erro. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view != web) {
+                    return true;
+                }
+                web = null;
+                limparPdf();
+                raiz.removeView(view);
+                view.destroy();
+                long agora = SystemClock.elapsedRealtime();
+                if (ultimaQueda > 0 && agora - ultimaQueda < 10000) {
+                    finish();
+                } else {
+                    ultimaQueda = agora;
+                    recreate();
+                }
+                return true;
+            }
         });
 
         web.addJavascriptInterface(new Ponte(), "Android");
@@ -148,7 +171,9 @@ public class MainActivity extends Activity {
     private void pintarBarras(boolean noite) {
         Window w = getWindow();
         w.setStatusBarColor(Color.parseColor(noite ? "#3A1530" : "#FFDCEA"));
-        w.setNavigationBarColor(Color.parseColor(noite ? "#1C0B17" : "#FFF6F9"));
+        // O Android 7 não tem ícones escuros na barra de baixo: numa barra clara os botões sumiriam.
+        boolean iconesClaros = noite || Build.VERSION.SDK_INT < Build.VERSION_CODES.O;
+        w.setNavigationBarColor(Color.parseColor(iconesClaros ? "#1C0B17" : "#FFF6F9"));
         int flags = 0;
         if (!noite) {
             flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
@@ -669,6 +694,8 @@ public class MainActivity extends Activity {
         pdfWeb = w;
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
+        // O PDF sai sempre igual, mesmo com a letra do celular aumentada.
+        s.setTextZoom(100);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         w.setBackgroundColor(Color.WHITE);
@@ -679,6 +706,12 @@ public class MainActivity extends Activity {
         w.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return true;
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                limparPdf();
                 return true;
             }
 
@@ -875,6 +908,27 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void anotou(String dia) {
             Lembrete.anotou(MainActivity.this, dia);
+        }
+
+        /** Abre a Play Store no componente que mostra as telas do app (Android System WebView ou Chrome). */
+        @JavascriptInterface
+        public void abrirWebView() {
+            runOnUiThread(() -> {
+                String pacote = "com.google.android.webview";
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    PackageInfo atual = WebView.getCurrentWebViewPackage();
+                    if (atual != null) {
+                        pacote = atual.packageName;
+                    }
+                } else {
+                    pacote = "com.android.chrome";
+                }
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pacote)));
+                } catch (Exception e) {
+                    avisar("Abra a Play Store e atualize o Android System WebView.");
+                }
+            });
         }
 
         @JavascriptInterface

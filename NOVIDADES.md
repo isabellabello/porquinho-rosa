@@ -1,22 +1,19 @@
-## Novidades
-
-- **Atualização dentro do aplicativo:** ao tocar em Atualizar, uma barra mostra o andamento do download. Quando terminar, é só tocar em Instalar. Dá para continuar usando o aplicativo enquanto baixa.
-
 ## Melhorias
 
-- **Formas de pagamento:** ao anotar, é preciso escolher como pagou ou como recebeu. Antes, o Pix vinha marcado.
-- **Missões em ordem:** 5, 10 e 20 pigcoins. Guardar dinheiro para um sonho passa a valer 5, como a outra missão que se alterna com ela.
-- **Porquinho mais sincero:** ele fica triste quando o mês está no negativo.
-- **Textos que cabem:** botões e valores se ajustam a telas pequenas, letras grandes e valores altos.
+- **Telas para todos os celulares:** o aplicativo se adapta a telas pequenas, grandes, dobráveis e tablets, e também ao tamanho de letra escolhido no celular.
+- **Celulares mais antigos:** as telas funcionam melhor em aparelhos com o navegador interno do Android desatualizado. Se ele for antigo demais, o aplicativo explica como atualizar.
+- **Botões maiores:** fechar janelas, fechar dicas e limpar os acessórios ficaram mais fáceis de tocar.
 
 ## Correções
 
-- O texto do botão Desfazer não sai mais do botão.
-- Contas que se repetem todo mês mantêm a forma de pagamento escolhida.
-- Desfazer um dia marcado como "Nada a registrar" também devolve as pigcoins e a ofensiva.
-- A tela Início abre bem mais rápido para quem tem muitas anotações.
-- O porquinho não aparece mais feliz quando só houve saídas no mês.
+- O menu "..." fecha ao tocar em qualquer lugar fora dele, inclusive no porquinho, e também ao tocar de novo no botão. O mesmo vale para os menus das anotações e dos sonhos e para as dicas do topo.
+- O porquinho volta a ficar feliz assim que as entradas do mês passam das saídas.
+- Os menus e as dicas não passam mais da borda da tela.
+- Valores altos e nomes longos não ficam mais um por cima do outro.
+- O relatório em PDF sai sempre do mesmo tamanho, mesmo com a letra do celular aumentada.
+- Em celulares com pouca memória, o aplicativo se recupera sozinho em vez de fechar com erro.
+- No Android 7, os botões da barra de baixo do celular voltaram a aparecer.
 
 ## Como atualizar
 
-Ao abrir o aplicativo, toque em **Atualizar** no aviso da tela inicial. Se preferir, baixe o arquivo `.apk` abaixo e instale por cima da versão atual. Seus dados continuam salvos. A nova barra de download aparece a partir da próxima atualização.
+Ao abrir o aplicativo, toque em **Atualizar** no aviso da tela inicial. Se preferir, baixe o arquivo `.apk` abaixo e instale por cima da versão atual. Seus dados continuam salvos.
