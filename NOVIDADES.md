@@ -1,18 +1,13 @@
 ## Melhorias
 
-- **Telas para todos os celulares:** o aplicativo se adapta a telas pequenas, grandes, dobráveis e tablets, e também ao tamanho de letra escolhido no celular.
-- **Celulares mais antigos:** as telas funcionam melhor em aparelhos com o navegador interno do Android desatualizado. Se ele for antigo demais, o aplicativo explica como atualizar.
-- **Botões maiores:** fechar janelas, fechar dicas e limpar os acessórios ficaram mais fáceis de tocar.
+- **Reserva dos sonhos começa em R$ 0,00:** nada é reservado até você definir um valor. A partir daí, a tela inicial mostra quanto ainda dá para gastar e quanto saiu do dinheiro dos sonhos.
+- **Sugestão mais realista:** a sugestão para guardar passou de 30% para 20% do que entra no mês. Um botão preenche o valor sugerido, e quem decide é você.
 
 ## Correções
 
-- O menu "..." fecha ao tocar em qualquer lugar fora dele, inclusive no porquinho, e também ao tocar de novo no botão. O mesmo vale para os menus das anotações e dos sonhos e para as dicas do topo.
-- O porquinho volta a ficar feliz assim que as entradas do mês passam das saídas.
-- Os menus e as dicas não passam mais da borda da tela.
-- Valores altos e nomes longos não ficam mais um por cima do outro.
-- O relatório em PDF sai sempre do mesmo tamanho, mesmo com a letra do celular aumentada.
-- Em celulares com pouca memória, o aplicativo se recupera sozinho em vez de fechar com erro.
-- No Android 7, os botões da barra de baixo do celular voltaram a aparecer.
+- A tela inicial não fala mais em dinheiro dos sonhos quando nenhum valor foi definido.
+- Quando a reserva é maior do que o dinheiro que entrou no mês, o aviso mostra só o que foi gasto de verdade.
+- O valor sugerido é exato, sem arredondamento.
 
 ## Como atualizar
 
