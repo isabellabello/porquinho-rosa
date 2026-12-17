@@ -3,14 +3,22 @@ package com.porquinhorosa.app;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.ContentValues;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.os.SystemClock;
+import android.provider.MediaStore;
+import android.provider.Settings;
 import android.view.View;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
@@ -19,16 +27,28 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.json.JSONTokener;
+
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
  * Abre o Porquinho Rosa (app/src/main/assets/www/index.html) em tela cheia.
@@ -39,13 +59,25 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String INICIO = "https://" + HOST + "/assets/www/index.html";
 
+    /** Folha A4 em pontos (1/72 de polegada) e a largura do relatório em pixels CSS. */
+    private static final int PAG_W = 595;
+    private static final int PAG_H = 842;
+    private static final int MARGEM = 28;
+    private static final int LARG_CSS = 794;
+
     private WebView web;
+    private FrameLayout raiz;
+    private WebView pdfWeb;
+    /** Evita baixar a mesma atualização duas vezes ao mesmo tempo. */
+    private volatile boolean baixando;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        pintarBarras();
+        // Permite desenhar o relatório inteiro (e não só a parte visível) ao gerar o PDF.
+        WebView.enableSlowWholeDocumentDraw();
+        pintarBarras(escuro());
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .setDomain(HOST)
@@ -53,8 +85,10 @@ public class MainActivity extends Activity {
                 .build();
 
         web = new WebView(this);
-        web.setBackgroundColor(escuro() ? Color.parseColor("#1C0B17") : Color.parseColor("#FFF6F9"));
-        setContentView(web);
+        web.setBackgroundColor(Color.parseColor(escuro() ? "#1C0B17" : "#FFF6F9"));
+        raiz = new FrameLayout(this);
+        raiz.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(raiz);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -86,18 +120,32 @@ public class MainActivity extends Activity {
         return modo == Configuration.UI_MODE_NIGHT_YES;
     }
 
+    /** Pinta a barra de status e a de navegação conforme o tema (claro ou escuro). */
     @SuppressWarnings("deprecation")
-    private void pintarBarras() {
+    private void pintarBarras(boolean noite) {
         Window w = getWindow();
-        boolean noite = escuro();
         w.setStatusBarColor(Color.parseColor(noite ? "#3A1530" : "#FFDCEA"));
         w.setNavigationBarColor(Color.parseColor(noite ? "#1C0B17" : "#FFF6F9"));
+        int flags = 0;
         if (!noite) {
-            int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             }
-            w.getDecorView().setSystemUiVisibility(flags);
+        }
+        w.getDecorView().setSystemUiVisibility(flags);
+        if (web != null) {
+            web.setBackgroundColor(Color.parseColor(noite ? "#1C0B17" : "#FFF6F9"));
+        }
+    }
+
+    /** O tema do celular mudou: ajusta as cores sem reiniciar a tela (e sem perder o que estava sendo digitado). */
+    @Override
+    public void onConfigurationChanged(Configuration nova) {
+        super.onConfigurationChanged(nova);
+        pintarBarras(escuro());
+        if (web != null) {
+            web.evaluateJavascript("window.temaMudou && window.temaMudou()", null);
         }
     }
 
@@ -117,6 +165,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        limparPdf();
         if (web != null) {
             web.destroy();
             web = null;
@@ -124,8 +173,365 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    /** Funções que a página pode chamar: compartilhar o relatório e copiar texto. */
+    /** Mostra uma mensagem curta dentro do app (no rodapé, como as outras). */
+    private void avisar(String msg) {
+        runOnUiThread(() -> {
+            if (web != null) {
+                web.evaluateJavascript("window.atualizacaoStatus && window.atualizacaoStatus(" + JSONObject.quote(msg) + ")", null);
+            }
+        });
+    }
+
+    /** Baixa o APK novo da Release do próprio repositório e abre o instalador do Android. */
+    private void baixarEInstalar(String endereco) {
+        baixando = true;
+        new Thread(() -> {
+            HttpURLConnection con = null;
+            try {
+                File pasta = new File(getCacheDir(), "atualizacao");
+                if (!pasta.exists() && !pasta.mkdirs()) {
+                    throw new IllegalStateException("pasta");
+                }
+                File apk = new File(pasta, "porquinho-rosa.apk");
+                con = (HttpURLConnection) new URL(endereco).openConnection();
+                con.setInstanceFollowRedirects(true);
+                con.setConnectTimeout(15000);
+                con.setReadTimeout(30000);
+                if (con.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                    throw new IllegalStateException("http " + con.getResponseCode());
+                }
+                try (InputStream in = con.getInputStream(); OutputStream out = new FileOutputStream(apk)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                    }
+                }
+                runOnUiThread(() -> {
+                    Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".arquivos", apk);
+                    Intent instalar = new Intent(Intent.ACTION_VIEW);
+                    instalar.setDataAndType(uri, "application/vnd.android.package-archive");
+                    instalar.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try {
+                        startActivity(instalar);
+                    } catch (Exception e) {
+                        avisar("Não deu para abrir o instalador do Android.");
+                    }
+                });
+            } catch (Exception e) {
+                avisar("Não deu para baixar a atualização. Confira a internet e tente de novo.");
+            } finally {
+                baixando = false;
+                if (con != null) {
+                    con.disconnect();
+                }
+            }
+        }).start();
+    }
+
+    /* ===== Hora da internet e selo ===== */
+
+    /** Servidores que informam a hora certa na resposta. A conexão é HTTPS, então não dá para falsificar. */
+    private static final String[] HORA = {
+            "https://www.google.com/generate_204",
+            "https://www.cloudflare.com/cdn-cgi/trace",
+            "https://www.gstatic.com/generate_204"
+    };
+
+    private void buscarHora() {
+        new Thread(() -> {
+            long hora = 0;
+            long relogio = 0;
+            for (String endereco : HORA) {
+                HttpURLConnection con = null;
+                try {
+                    con = (HttpURLConnection) new URL(endereco).openConnection();
+                    con.setUseCaches(false);
+                    con.setInstanceFollowRedirects(false);
+                    con.setRequestMethod("HEAD");
+                    con.setConnectTimeout(6000);
+                    con.setReadTimeout(6000);
+                    con.getResponseCode();
+                    hora = con.getHeaderFieldDate("Date", 0);
+                    relogio = SystemClock.elapsedRealtime();
+                } catch (Exception e) {
+                    hora = 0;
+                } finally {
+                    if (con != null) {
+                        con.disconnect();
+                    }
+                }
+                if (hora > 0) {
+                    break;
+                }
+            }
+            final String js = "window.horaInternet && window.horaInternet(" + hora + "," + relogio + ")";
+            runOnUiThread(() -> {
+                if (web != null) {
+                    web.evaluateJavascript(js, null);
+                }
+            });
+        }).start();
+    }
+
+    private static String assinar(String texto) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(BuildConfig.SELO.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : mac.doFinal(texto.getBytes(StandardCharsets.UTF_8))) {
+                sb.append(Character.forDigit((b >> 4) & 15, 16)).append(Character.forDigit(b & 15, 16));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /* ===== Relatório em PDF ===== */
+
+    /**
+     * Monta o relatório numa WebView escondida (atrás da tela do app), na largura de uma folha A4,
+     * e desenha cada página num PDF. As quebras de página vêm da própria página (função quebras),
+     * para não cortar cards nem linhas da tabela ao meio.
+     */
+    private void gerarPdf(final String nome, final String html) {
+        if (pdfWeb != null) {
+            avisar("Já estou gerando um relatório. Aguarde um pouquinho.");
+            return;
+        }
+        final float dens = getResources().getDisplayMetrics().density;
+        final int largura = Math.round(LARG_CSS * dens);
+        final WebView w = new WebView(this);
+        pdfWeb = w;
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        w.setBackgroundColor(Color.WHITE);
+        final FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(largura, FrameLayout.LayoutParams.WRAP_CONTENT);
+        // Fica atrás da tela principal: a pessoa não vê nada mudar.
+        raiz.addView(w, 0, lp);
+        final boolean[] pronto = {false};
+        w.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (pronto[0]) {
+                    return;
+                }
+                pronto[0] = true;
+                view.postDelayed(() -> pedirQuebras(w, lp, nome, dens, largura), 700);
+            }
+        });
+        w.postDelayed(() -> {
+            if (pdfWeb == w && !pronto[0]) {
+                limparPdf();
+                avisar("Não deu para gerar o PDF. Tente de novo.");
+            }
+        }, 20000);
+        w.loadDataWithBaseURL("https://" + HOST + "/relatorio/", html == null ? "" : html, "text/html", "utf-8", null);
+    }
+
+    private void pedirQuebras(final WebView w, final FrameLayout.LayoutParams lp, final String nome, final float dens, final int largura) {
+        if (pdfWeb != w) {
+            return;
+        }
+        // Altura útil de cada página, em pixels CSS.
+        final int pagCss = Math.round((PAG_H - 2 * MARGEM) * (float) LARG_CSS / PAG_W);
+        w.evaluateJavascript("window.quebras ? quebras(" + pagCss + ") : ''", valor -> {
+            try {
+                Object bruto = new JSONTokener(valor).nextValue();
+                JSONObject o = new JSONObject(String.valueOf(bruto));
+                final int tot = o.getInt("tot");
+                JSONArray arr = o.getJSONArray("q");
+                final int[] q = new int[arr.length()];
+                for (int i = 0; i < q.length; i++) {
+                    q[i] = arr.getInt(i);
+                }
+                lp.height = Math.round(tot * dens) + 2;
+                w.setLayoutParams(lp);
+                w.postDelayed(() -> desenharPdf(w, nome, dens, largura, tot, q), 500);
+            } catch (Exception e) {
+                limparPdf();
+                avisar("Não deu para gerar o PDF. Tente de novo.");
+            }
+        });
+    }
+
+    private void desenharPdf(WebView w, String nome, float dens, int largura, int tot, int[] q) {
+        if (pdfWeb != w) {
+            return;
+        }
+        final PdfDocument doc = new PdfDocument();
+        try {
+            float sc = PAG_W / (float) largura;
+            Paint num = new Paint(Paint.ANTI_ALIAS_FLAG);
+            num.setColor(Color.parseColor("#86506F"));
+            num.setTextSize(8f);
+            num.setTextAlign(Paint.Align.CENTER);
+            for (int i = 0; i < q.length; i++) {
+                int a = q[i];
+                int b = i + 1 < q.length ? q[i + 1] : tot;
+                PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(PAG_W, PAG_H, i + 1).create();
+                PdfDocument.Page pag = doc.startPage(info);
+                Canvas c = pag.getCanvas();
+                c.drawColor(Color.WHITE);
+                c.save();
+                c.translate(0, MARGEM);
+                c.scale(sc, sc);
+                c.clipRect(0f, 0f, (float) largura, (b - a) * dens);
+                c.translate(0, -a * dens);
+                w.draw(c);
+                c.restore();
+                if (q.length > 1) {
+                    c.drawText("Página " + (i + 1) + " de " + q.length, PAG_W / 2f, PAG_H - 12f, num);
+                }
+                doc.finishPage(pag);
+            }
+        } catch (Exception e) {
+            doc.close();
+            limparPdf();
+            avisar("Não deu para gerar o PDF. Tente de novo.");
+            return;
+        }
+        limparPdf();
+        String seguro = (nome == null || nome.isEmpty() ? "Porquinho Rosa - relatório.pdf" : nome).replaceAll("[\\\\/:*?\"<>|]", "-");
+        if (!seguro.toLowerCase().endsWith(".pdf")) {
+            seguro = seguro + ".pdf";
+        }
+        final String arquivo = seguro;
+        new Thread(() -> gravarPdf(doc, arquivo)).start();
+    }
+
+    /** Android 10 ou mais novo: salva na pasta Downloads. Mais antigo: abre as opções para salvar ou enviar. */
+    private void gravarPdf(PdfDocument doc, String arquivo) {
+        try {
+            final Uri uri;
+            final boolean emDownloads = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
+            if (emDownloads) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, arquivo);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) {
+                    throw new IllegalStateException("downloads");
+                }
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    if (out == null) {
+                        throw new IllegalStateException("saida");
+                    }
+                    doc.writeTo(out);
+                }
+            } else {
+                File pasta = new File(getCacheDir(), "relatorios");
+                if (!pasta.exists() && !pasta.mkdirs()) {
+                    throw new IllegalStateException("pasta");
+                }
+                File arq = new File(pasta, arquivo);
+                try (OutputStream out = new FileOutputStream(arq)) {
+                    doc.writeTo(out);
+                }
+                uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".arquivos", arq);
+            }
+            runOnUiThread(() -> {
+                if (emDownloads) {
+                    avisar("Relatório salvo na pasta Downloads!");
+                }
+                Intent envio = new Intent(Intent.ACTION_SEND);
+                envio.setType("application/pdf");
+                envio.putExtra(Intent.EXTRA_STREAM, uri);
+                envio.putExtra(Intent.EXTRA_SUBJECT, arquivo);
+                envio.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    startActivity(Intent.createChooser(envio, emDownloads ? "Enviar o relatório" : "Salvar ou enviar o relatório"));
+                } catch (Exception e) {
+                    // Sem app para compartilhar: o arquivo já ficou salvo.
+                }
+            });
+        } catch (Exception e) {
+            avisar("Não deu para salvar o PDF. Tente de novo.");
+        } finally {
+            doc.close();
+        }
+    }
+
+    private void limparPdf() {
+        if (pdfWeb != null) {
+            WebView w = pdfWeb;
+            pdfWeb = null;
+            if (raiz != null) {
+                raiz.removeView(w);
+            }
+            w.destroy();
+        }
+    }
+
+    /** Funções que a página pode chamar: hora da internet, selo das pigcoins, relatório, copiar texto, tema e atualização. */
     private class Ponte {
+
+        /** Versão mostrada no menu, como 1.1.0. */
+        @JavascriptInterface
+        public String versaoNome() {
+            return BuildConfig.VERSION_NAME;
+        }
+
+        /** Tempo desde que o celular ligou. Não muda quando a pessoa mexe na data ou na hora. */
+        @JavascriptInterface
+        public String relogio() {
+            return String.valueOf(SystemClock.elapsedRealtime());
+        }
+
+        /** Busca a hora na internet e responde em window.horaInternet(hora, relogio). */
+        @JavascriptInterface
+        public void pedirHora() {
+            buscarHora();
+        }
+
+        /** Assina o bloco das pigcoins. Se o texto for mudado fora do app, a assinatura não bate. */
+        @JavascriptInterface
+        public String selar(String texto) {
+            return assinar(texto == null ? "" : texto);
+        }
+
+        @JavascriptInterface
+        public String repo() {
+            // Vem do próprio GitHub Actions (nome do repositório), na hora de montar o APK.
+            return BuildConfig.REPO;
+        }
+
+        @JavascriptInterface
+        public void atualizar(String endereco) {
+            String permitido = "https://github.com/" + BuildConfig.REPO + "/releases/download/";
+            // Só aceita APKs publicados nas Releases do próprio repositório.
+            if (BuildConfig.REPO.isEmpty() || endereco == null || !endereco.startsWith(permitido) || !endereco.endsWith(".apk")) {
+                avisar("Não deu para atualizar agora.");
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+                avisar("Permita que o Porquinho Rosa instale atualizações e toque em Atualizar de novo.");
+                runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()))));
+                return;
+            }
+            if (baixando) {
+                avisar("A atualização já está sendo baixada.");
+                return;
+            }
+            avisar("Baixando a atualização...");
+            baixarEInstalar(endereco);
+        }
+
+        @JavascriptInterface
+        public void tema(String qual) {
+            final boolean noite = "dark".equals(qual);
+            runOnUiThread(() -> pintarBarras(noite));
+        }
 
         @JavascriptInterface
         public void compartilhar(String nome, String html) {
@@ -151,6 +557,11 @@ public class MainActivity extends Activity {
                     Toast.makeText(MainActivity.this, "Não deu para gerar o relatório.", Toast.LENGTH_SHORT).show();
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void salvarPdf(String nome, String html) {
+            runOnUiThread(() -> gerarPdf(nome, html));
         }
 
         @JavascriptInterface

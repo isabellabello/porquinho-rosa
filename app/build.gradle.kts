@@ -1,11 +1,30 @@
+import java.security.MessageDigest
+import java.util.Properties
+
 plugins {
     id("com.android.application")
 }
 
-// A chave de assinatura nunca fica no repositório.
-// Ela chega pelo GitHub Actions, a partir dos "Secrets" do repositório.
+// Versão do app: muda só no arquivo versao.properties.
+val versao: String = Properties().apply {
+    rootProject.file("versao.properties").reader(Charsets.UTF_8).use { load(it) }
+}.getProperty("versao").trim()
+val partes: List<Int> = versao.split(".").map { it.toInt() }
+// 1.2.3 vira 10203. O Android usa este número para saber qual versão é mais nova.
+val codigo: Int = partes[0] * 10000 + partes[1] * 100 + partes[2]
+
+// A chave de assinatura nunca fica nos arquivos do projeto: chega pelos "Secrets" na hora de montar.
 val keystorePath: String? = System.getenv("ANDROID_KEYSTORE_PATH")
-val buildNumber: Int = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+
+// Selo que protege as pigcoins do backup. É calculado a partir da chave de assinatura, sem expor a chave.
+val selo: String = MessageDigest.getInstance("SHA-256").run {
+    update("porquinho-rosa:selo:v1:".toByteArray())
+    if (keystorePath != null) update(File(keystorePath).readBytes())
+    digest().joinToString("") { b -> String.format("%02x", b) }
+}
+// Nome do repositório (dono/nome), usado para procurar versões novas. O GitHub Actions preenche sozinho.
+val repo: String = (System.getenv("GITHUB_REPOSITORY") ?: "").trim()
+    .let { if (Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(it)) it else "" }
 
 android {
     namespace = "com.porquinhorosa.app"
@@ -15,8 +34,10 @@ android {
         applicationId = "com.porquinhorosa.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = buildNumber
-        versionName = "1.0.$buildNumber"
+        versionCode = codigo
+        versionName = versao
+        buildConfigField("String", "SELO", "\"$selo\"")
+        buildConfigField("String", "REPO", "\"$repo\"")
     }
 
     signingConfigs {
@@ -37,6 +58,10 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     compileOptions {
