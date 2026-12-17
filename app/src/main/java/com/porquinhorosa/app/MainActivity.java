@@ -22,6 +22,7 @@ import android.os.Environment;
 import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.util.Base64;
 import android.view.View;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
@@ -40,6 +41,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -48,11 +50,17 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 
+import javax.crypto.Cipher;
 import javax.crypto.Mac;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
@@ -199,6 +207,38 @@ public class MainActivity extends Activity {
         });
     }
 
+    /**
+     * A página releases/latest do GitHub redireciona para a versão mais nova (.../releases/tag/v1.2.3).
+     * Não usa a API, que tem um limite de consultas dividido por quem está na mesma rede.
+     */
+    private void buscarVersao() {
+        new Thread(() -> {
+            String versao = "";
+            HttpURLConnection con = null;
+            try {
+                con = (HttpURLConnection) new URL("https://github.com/" + BuildConfig.REPO + "/releases/latest").openConnection();
+                con.setUseCaches(false);
+                con.setInstanceFollowRedirects(false);
+                con.setRequestMethod("HEAD");
+                con.setConnectTimeout(10000);
+                con.setReadTimeout(10000);
+                con.getResponseCode();
+                String destino = con.getHeaderField("Location");
+                int i = destino == null ? -1 : destino.lastIndexOf("/tag/v");
+                if (i >= 0) {
+                    versao = destino.substring(i + 6);
+                }
+            } catch (Exception e) {
+                versao = "";
+            } finally {
+                if (con != null) {
+                    con.disconnect();
+                }
+            }
+            responder("window.versaoPublicada && window.versaoPublicada(" + JSONObject.quote(versao) + ")");
+        }).start();
+    }
+
     /** Baixa o APK novo da Release do próprio repositório e abre o instalador do Android. */
     private void baixarEInstalar(String endereco) {
         baixando = true;
@@ -290,12 +330,58 @@ public class MainActivity extends Activity {
 
     /* ===== Backup em arquivo ===== */
 
+    /** Começo de todo backup criptografado. O número muda se o formato mudar um dia. */
+    private static final String MARCA = "PORQUINHO-ROSA-BACKUP-1:";
+
+    private static SecretKeySpec chaveBackup() throws Exception {
+        byte[] k = MessageDigest.getInstance("SHA-256")
+                .digest(("porquinho-rosa:backup:v1:" + BuildConfig.SELO).getBytes(StandardCharsets.UTF_8));
+        return new SecretKeySpec(k, "AES");
+    }
+
+    /** Comprime e criptografa (AES-256-GCM). Se uma única letra for mudada, o backup não abre mais. */
+    private static String cifrarTexto(String texto) {
+        try {
+            ByteArrayOutputStream menor = new ByteArrayOutputStream();
+            try (GZIPOutputStream gz = new GZIPOutputStream(menor)) {
+                gz.write(texto.getBytes(StandardCharsets.UTF_8));
+            }
+            byte[] iv = new byte[12];
+            new SecureRandom().nextBytes(iv);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.ENCRYPT_MODE, chaveBackup(), new GCMParameterSpec(128, iv));
+            ByteArrayOutputStream saida = new ByteArrayOutputStream();
+            saida.write(iv);
+            saida.write(c.doFinal(menor.toByteArray()));
+            return MARCA + Base64.encodeToString(saida.toByteArray(), Base64.NO_WRAP);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static String decifrarTexto(String texto) {
+        try {
+            if (!texto.startsWith(MARCA)) {
+                return "";
+            }
+            byte[] b = Base64.decode(texto.substring(MARCA.length()), Base64.DEFAULT);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, chaveBackup(), new GCMParameterSpec(128, b, 0, 12));
+            byte[] menor = c.doFinal(b, 12, b.length - 12);
+            try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(menor))) {
+                return new String(ler(in), StandardCharsets.UTF_8);
+            }
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     private File arquivoBackup() {
         File pasta = new File(getCacheDir(), "relatorios");
         if (!pasta.exists() && !pasta.mkdirs()) {
             throw new IllegalStateException("pasta");
         }
-        return new File(pasta, "Porquinho Rosa - backup.txt");
+        return new File(pasta, "backup.porquinho");
     }
 
     private void prepararBackup(String texto) throws java.io.IOException {
@@ -304,33 +390,58 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Android 10 ou mais novo: vai direto para a pasta Downloads. Mais antigo: a pessoa escolhe a pasta. */
+    private void guardarBackup(String nome, String texto) {
+        final String seguro = nome.replaceAll("[\\\\/:*?\"<>|]", "-");
+        new Thread(() -> {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                escolherOndeSalvar(seguro, texto);
+                return;
+            }
+            Uri uri = null;
+            try {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, seguro);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream");
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) {
+                    throw new IllegalStateException("downloads");
+                }
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    if (out == null) {
+                        throw new IllegalStateException("saida");
+                    }
+                    out.write(texto.getBytes(StandardCharsets.UTF_8));
+                }
+                avisar("Backup salvo na pasta Downloads!");
+            } catch (Exception e) {
+                if (uri != null) {
+                    // Não deixa um arquivo vazio para trás.
+                    getContentResolver().delete(uri, null, null);
+                }
+                avisar("Não deu para salvar o backup. Confira o espaço do celular e tente de novo.");
+            }
+        }).start();
+    }
+
     @SuppressWarnings("deprecation")
     private void escolherOndeSalvar(String nome, String texto) {
         try {
             prepararBackup(texto);
             Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
-            i.setType("text/plain");
+            i.setType("application/octet-stream");
             i.putExtra(Intent.EXTRA_TITLE, nome);
-            startActivityForResult(i, PEDIDO_SALVAR);
+            runOnUiThread(() -> {
+                try {
+                    startActivityForResult(i, PEDIDO_SALVAR);
+                } catch (Exception e) {
+                    avisar("Não deu para abrir as pastas do celular.");
+                }
+            });
         } catch (Exception e) {
-            avisar("Não deu para salvar o backup. Use Enviar para outro app.");
-        }
-    }
-
-    private void enviarArquivoBackup(String nome, String texto) {
-        try {
-            prepararBackup(texto);
-            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".arquivos", arquivoBackup());
-            Intent envio = new Intent(Intent.ACTION_SEND);
-            envio.setType("text/plain");
-            envio.putExtra(Intent.EXTRA_STREAM, uri);
-            envio.putExtra(Intent.EXTRA_SUBJECT, nome);
-            envio.setClipData(ClipData.newRawUri(nome, uri));
-            envio.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(envio, "Enviar o backup"));
-        } catch (Exception e) {
-            avisar("Não deu para enviar o backup. Tente de novo.");
+            avisar("Não deu para salvar o backup. Tente de novo.");
         }
     }
 
@@ -342,7 +453,7 @@ public class MainActivity extends Activity {
             i.setType("*/*");
             startActivityForResult(i, PEDIDO_ABRIR);
         } catch (Exception e) {
-            avisar("Não deu para abrir os arquivos. Cole o texto do backup.");
+            avisar("Não deu para abrir os arquivos do celular.");
         }
     }
 
@@ -699,13 +810,19 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void salvarBackup(String nome, String texto) {
-            runOnUiThread(() -> escolherOndeSalvar(nome, texto));
+        public String cifrar(String texto) {
+            return cifrarTexto(texto == null ? "" : texto);
+        }
+
+        /** Devolve vazio se o backup foi alterado ou está incompleto. */
+        @JavascriptInterface
+        public String decifrar(String texto) {
+            return decifrarTexto(texto == null ? "" : texto);
         }
 
         @JavascriptInterface
-        public void enviarBackup(String nome, String texto) {
-            runOnUiThread(() -> enviarArquivoBackup(nome, texto));
+        public void baixarBackup(String nome, String texto) {
+            guardarBackup(nome == null ? "Porquinho Rosa.porquinho" : nome, texto == null ? "" : texto);
         }
 
         @JavascriptInterface
@@ -719,20 +836,21 @@ public class MainActivity extends Activity {
             return assinar(texto == null ? "" : texto);
         }
 
+        /** Procura a última versão e responde em window.versaoPublicada("1.2.3"). */
         @JavascriptInterface
-        public String repo() {
-            // Vem do próprio GitHub Actions (nome do repositório), na hora de montar o APK.
-            return BuildConfig.REPO;
+        public void procurarVersao() {
+            buscarVersao();
         }
 
         @JavascriptInterface
-        public void atualizar(String endereco) {
-            String permitido = "https://github.com/" + BuildConfig.REPO + "/releases/download/";
-            // Só aceita APKs publicados nas Releases do próprio repositório.
-            if (BuildConfig.REPO.isEmpty() || endereco == null || !endereco.startsWith(permitido) || !endereco.endsWith(".apk")) {
+        public void atualizar(String versao) {
+            // O endereço é montado aqui: só baixa APKs publicados nas Releases do próprio repositório.
+            if (BuildConfig.REPO.isEmpty() || versao == null || !versao.matches("\\d+\\.\\d+\\.\\d+")) {
                 avisar("Não deu para atualizar agora.");
                 return;
             }
+            String endereco = "https://github.com/" + BuildConfig.REPO + "/releases/download/v" + versao
+                    + "/PorquinhoRosa-v" + versao + ".apk";
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
                 avisar("Permita que o Porquinho Rosa instale atualizações e toque em Atualizar de novo.");
                 runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

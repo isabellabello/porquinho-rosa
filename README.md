@@ -22,7 +22,7 @@ Feito para uso pessoal e em família, instalado direto no Android por arquivo `.
 - Tudo o que é anotado fica guardado **só no celular**, dentro do próprio app. Não existe servidor, conta nem login.
 - O app só usa a internet para baixar as fontes das letras, conferir a hora das missões e procurar versões novas. Sem internet, dá para anotar normalmente; só as missões e as pigcoins esperam.
 - O Android não copia os dados para a nuvem.
-- Para não perder os dados ao trocar de celular, use **Menu › Backup › Salvar arquivo de backup** e guarde o arquivo fora do celular. Depois, use **Restaurar backup** no app novo. As pigcoins só voltam em um celular que está começando e se o arquivo não tiver sido alterado.
+- Para não perder os dados ao trocar de celular, use **Menu › Backup › Baixar backup** e guarde o arquivo fora do celular. Ele é criptografado e só abre no app. Depois, use **Abrir backup** no app novo. As pigcoins só voltam em um celular que está começando e se o arquivo não tiver sido alterado.
 
 ## Como o APK é gerado
 
