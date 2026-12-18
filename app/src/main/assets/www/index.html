@@ -1812,7 +1812,7 @@ function abrir(o,html){CLD=null;NPB=null;$('#shbox').setAttribute('aria-labelled
   const x=$('#shbox'),t=$('#shtit');x.scrollTop=0;if(t)t.tabIndex=-1;setTimeout(()=>{if(sheet!==o||x.contains(document.activeElement))return;(t||x.querySelector('button')).focus({preventScroll:true});x.scrollTop=0},30)}
 function fechar(){CLD=null;if(tutS===1&&sheet&&sheet.t==='meta'){tutS=0;S.tutSonhos=true;save()}$('#sheet').hidden=true;sheet=null}
 /* ===== Primeiro acesso (onboarding) ===== */
-const FIXAS=[['aluguel','Aluguel','casa'],['luz','Luz','casa'],['agua','Água','casa'],['internet','Internet','casa'],['celular','Celular','casa'],['streaming','Streaming','assinaturas'],['transporte','Transporte','transporte'],['academia','Academia','saude']];
+const FIXAS=[['aluguel','Aluguel','casa'],['luz','Luz','casa'],['agua','Água','casa'],['internet','Internet','casa'],['streaming','Streaming','assinaturas'],['transporte','Transporte','transporte'],['academia','Academia','saude']];
 const FOCOS=[['ver','Saber para onde vai meu dinheiro','Anotar tudo e entender os meus gastos'],['guardar','Conseguir guardar dinheiro','Juntar para uma reserva ou um sonho'],['gastar','Gastar menos','Separar o que guardar e gastar só o resto']];
 let OB=null,gtTipo='fixo',gtKind='g';
 const OBN=4;

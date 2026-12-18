@@ -1,3 +1,3 @@
 ## Novidades
 
-- **Rosa do modo escuro:** no modo escuro, o rosa dos botões e destaques ficou um pouco mais escuro. Assim o texto em cima dele fica mais fácil de ler, inclusive nas letras pequenas.
+- **Primeiro acesso mais fácil no celular:** na pergunta "Quais contas fixas você tem?", a opção Celular saiu da lista. Agora os botões Pular e Continuar aparecem inteiros na tela. Se precisar, dá para adicionar o celular como outra conta fixa.
