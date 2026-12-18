@@ -1,4 +1,4 @@
 ## Novidades
 
-- **Excluir conta adicionada:** no primeiro acesso, em "Quais contas fixas você tem?", cada conta criada em "+ Outra conta" ganhou um botão × para apagar quando for anotada errado.
-- **Botões no lugar ao digitar:** ao digitar um valor ou o nome de uma conta, Pular e Continuar não sobem mais junto com o teclado. Eles ficam no fim da tela.
+- **Confirmar ou excluir na hora:** no primeiro acesso, enquanto você digita o nome ou o valor de uma conta criada em "+ Outra conta", aparecem lado a lado um botão ✓, para confirmar e fechar o teclado, e um ×, para apagar a conta. Nas contas da lista, como Aluguel e Luz, aparece o ✓.
+- O botão "Concluir" do teclado também confirma, sem passar para a próxima tela sem querer.
