@@ -1,4 +1,4 @@
 ## Novidades
 
-- **Contas fixas no padrão do primeiro acesso:** na pergunta "Quais contas fixas você tem?", o porquinho, a fala dele e o título voltaram ao mesmo tamanho das outras telas.
-- **Botões mais perto da lista:** Pular e Continuar ficam logo abaixo de "+ Outra conta", sem aquele espaço vazio, e continuam sempre à vista no celular.
+- **Excluir conta adicionada:** no primeiro acesso, em "Quais contas fixas você tem?", cada conta criada em "+ Outra conta" ganhou um botão × para apagar quando for anotada errado.
+- **Botões no lugar ao digitar:** ao digitar um valor ou o nome de uma conta, Pular e Continuar não sobem mais junto com o teclado. Eles ficam no fim da tela.
