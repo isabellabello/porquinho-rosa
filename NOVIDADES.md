@@ -1,3 +1,4 @@
 ## Novidades
 
-- **Primeiro acesso mais fácil no celular:** na pergunta "Quais contas fixas você tem?", a opção Celular saiu da lista. Agora os botões Pular e Continuar aparecem inteiros na tela. Se precisar, dá para adicionar o celular como outra conta fixa.
+- **Pular e Continuar sempre à vista:** na pergunta "Quais contas fixas você tem?", os botões ficam presos no pé da tela, mesmo quando a lista é maior que o celular. A tela também ficou mais compacta, e a opção Streaming saiu da lista.
+- **Contas adicionadas alinhadas:** em "+ Outra conta", o nome e o valor ficam centralizados na linha, com o mesmo espaçamento dos dois lados.
