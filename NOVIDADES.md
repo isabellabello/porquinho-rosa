@@ -1,8 +1,3 @@
-## Novidades
-
-- **Saldo acumulado:** o que sobra em um mês passa para o seguinte, e o que falta é descontado dele. O Início e o Histórico mostram quanto veio dos meses anteriores e o saldo acumulado.
-
 ## Melhorias
 
-- **Escolha das parcelas no visual do app:** ao parcelar uma compra, a quantidade de parcelas é escolhida em uma janela no estilo do aplicativo, e não mais no menu padrão do celular.
-- **Dicas e falas que mudam:** a Dica do porquinho, na tela Sonhos, e as falas do porquinho, no Início, mudam a cada vez que você volta para a tela.
+- **Seletores no visual do app:** todas as escolhas que abriam o menu padrão do celular agora abrem uma janela no estilo do aplicativo, como no lembrete, no calendário e nas parcelas. Isso vale para o dia em que o dinheiro cai, no primeiro acesso, e para o mês, o trimestre e o ano do relatório.
