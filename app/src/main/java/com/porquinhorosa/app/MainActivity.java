@@ -78,6 +78,8 @@ public class MainActivity extends Activity {
     /** Folha A4 em pontos (1/72 de polegada) e a largura do relatório em pixels CSS. */
     private static final int PAG_W = 595;
     private static final int PAG_H = 842;
+    /** Altura máxima de uma página de PDF (200 polegadas). O relatório sai numa página só, da altura do conteúdo. */
+    private static final int PAG_MAX = 14400;
     private static final int MARGEM = 28;
     private static final int LARG_CSS = 794;
 
@@ -738,7 +740,7 @@ public class MainActivity extends Activity {
             return;
         }
         // Altura útil de cada página, em pixels CSS.
-        final int pagCss = Math.round((PAG_H - 2 * MARGEM) * (float) LARG_CSS / PAG_W);
+        final int pagCss = Math.round((PAG_MAX - 2 * MARGEM) * (float) LARG_CSS / PAG_W);
         w.evaluateJavascript("window.quebras ? quebras(" + pagCss + ") : ''", valor -> {
             try {
                 Object bruto = new JSONTokener(valor).nextValue();
@@ -773,7 +775,9 @@ public class MainActivity extends Activity {
             for (int i = 0; i < q.length; i++) {
                 int a = q[i];
                 int b = i + 1 < q.length ? q[i + 1] : tot;
-                PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(PAG_W, PAG_H, i + 1).create();
+                // Largura de uma A4; a altura acompanha o conteúdo.
+                int alt = Math.round((b - a) * dens * sc) + 2 * MARGEM;
+                PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(PAG_W, alt, i + 1).create();
                 PdfDocument.Page pag = doc.startPage(info);
                 Canvas c = pag.getCanvas();
                 c.drawColor(Color.WHITE);
@@ -785,7 +789,7 @@ public class MainActivity extends Activity {
                 w.draw(c);
                 c.restore();
                 if (q.length > 1) {
-                    c.drawText("Página " + (i + 1) + " de " + q.length, PAG_W / 2f, PAG_H - 12f, num);
+                    c.drawText("Página " + (i + 1) + " de " + q.length, PAG_W / 2f, alt - 12f, num);
                 }
                 doc.finishPage(pag);
             }

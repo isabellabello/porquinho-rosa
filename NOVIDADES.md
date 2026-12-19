@@ -1,7 +1,8 @@
 ## Novidades
 
-- **Conquistas novas, da mais fácil à mais difícil:** as conquistas foram refeitas e agora aparecem em ordem: Fácil, Médio, Difícil e uma Secreta. Chegaram duas novas: "Dentro do limite" e "Hábito de ouro".
-- **Três níveis em cada conquista:** o nível 1 traz o amigo para a fazenda. Os níveis 2 e 3 pedem o dobro e o triplo e rendem mais pigcoins. Cada nível vale +20 (Fácil), +50 (Médio) ou +90 (Difícil).
-- **Conquista secreta:** existe um segredo escondido no app. Quem descobrir ganha uma amiga especial.
-- **Conquista não some mais:** o que você conquistou fica com você, mesmo depois que o mês ou o ano vira.
-- **Nível com prêmio:** cada vez que você sobe de nível, ganha +15 pigcoins.
+- **Sonhos no relatório:** o relatório agora mostra os sonhos em andamento, com quanto já foi guardado e quanto falta, e os sonhos concluídos no período.
+- **Gráficos mais fáceis de ler:** a movimentação geral virou um gráfico de pizza, e nas barras de saídas o nome da categoria fica em cima da barra.
+- **PDF sem cortes:** o relatório em PDF tem a largura de uma folha A4 e a altura do conteúdo, sem quebrar em páginas.
+- **Listas por dia:** as entradas do mês e as listas de fixas e variáveis ficam separadas por dia, como as saídas do mês.
+- **Relatório por trimestre:** os trimestres aparecem como "1º Trimestre (jan - mar)", "2º Trimestre (abr - jun)" e assim por diante.
+- **Novo sonho mais simples:** saiu o aviso de quanto ainda dá para distribuir entre os sonhos.
